@@ -47,14 +47,14 @@ Supabase dashboard in Step 2, kept alongside the code so it does not get lost.
 Follow `supabase/README.md`. In short:
 
 1. Create a Supabase project (Free tier, region `us-east-1`).
-2. SQL Editor → run the eleven files in order:
+2. SQL Editor → run the twelve files in order:
    `0001_foundation` → `0002_tables` → `0003_rls` → `0004_analytics` →
    `0005_storage` → `seed.sql` → `0006_fixes` →
    `0007_gallery_theme_branding` → `0008_location_carousel` →
-   `0009_production_pass` → `0010_business_portal`.
+   `0009_production_pass` → `0010_business_portal` → `0011_plans_and_pages`.
    Order matters. Each one assumes the previous ran.
 
-   **Already set up?** Run whichever of `0006`–`0010` you have not run yet,
+   **Already set up?** Run whichever of `0006`–`0011` you have not run yet,
    in order. Each is additive and safe to run more than once — nothing is
    dropped and no data is lost. If you are not sure whether you ran one,
    run it again.

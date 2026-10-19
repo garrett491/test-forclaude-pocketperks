@@ -614,22 +614,57 @@ function rememberTown(slug) {
  * asked again or shown a different town.
  */
 /**
- * On a phone the header scrolls away with the page. Once it is out of
- * view, a slim bar with the town button (and Facebook) stays at the top.
- * On larger screens the header itself stays put, so it never leaves view
- * and this bar never appears.
+ * The header (with the announcement) stays at the top of the screen. On a
+ * phone it slides away while you scroll down, so it never covers what you
+ * are reading, and comes straight back the moment you scroll up. On larger
+ * screens it simply stays.
  */
-function initTownBar() {
-  const bar = document.querySelector('[data-town-bar]');
-  const header = document.querySelector('.site-header');
-  if (!bar || !header || !('IntersectionObserver' in window)) return;
-  const observer = new IntersectionObserver(([entry]) => {
-    const show = !entry.isIntersecting;
-    bar.hidden = !show;
-    // Keep anything reached with Tab clear of the bar (WCAG 2.4.11).
-    document.documentElement.classList.toggle('has-town-bar', show);
+function initHeaderTuck() {
+  const header = document.querySelector('[data-site-header]');
+  if (!header) return;
+  const phone = window.matchMedia('(max-width: 47.99rem)');
+  const root = document.documentElement;
+  // Anchor jumps and keyboard focus stop below the header, not under it.
+  const measure = () => root.style.setProperty('--header-h', `${header.offsetHeight}px`);
+  measure();
+  window.addEventListener('resize', measure, { passive: true });
+
+  let last = window.scrollY;
+  let queued = false;
+  const show = () => header.classList.remove('is-tucked');
+  const update = () => {
+    queued = false;
+    const y = window.scrollY;
+    if (!phone.matches || y <= header.offsetHeight) { show(); last = y; return; }
+    const delta = y - last;
+    if (Math.abs(delta) < 8) return;
+    if (delta > 0 && !header.contains(document.activeElement)) header.classList.add('is-tucked');
+    else if (delta < 0) show();
+    last = y;
+  };
+  window.addEventListener('scroll', () => {
+    if (!queued) { queued = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  header.addEventListener('focusin', show);
+}
+
+/**
+ * "Get deals" in the header: jumps to the email signup on this page and puts
+ * the cursor in the email box. Without JavaScript, or on a page without a
+ * signup, it simply opens the signup page.
+ */
+function initSignupJump() {
+  document.querySelectorAll('[data-signup-jump]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      const target = document.querySelector('[data-signup-target]');
+      const input = target && target.querySelector('input[type="email"]');
+      if (!target || !input) return;
+      event.preventDefault();
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+      input.focus({ preventScroll: true });
+    });
   });
-  observer.observe(header);
 }
 
 function initRememberTown() {
@@ -943,7 +978,8 @@ function initSearchTracking() {
   ['image fallbacks', () => initImageFallbacks()],
   ['page views', initPageViews],
   ['remember town', initRememberTown],
-  ['town bar', initTownBar],
+  ['header', initHeaderTuck],
+  ['signup jump', initSignupJump],
   ['town picker', initTownPicker],
   ['grid search', initGridSearch],
   ['suggestions', initSuggestSearch],

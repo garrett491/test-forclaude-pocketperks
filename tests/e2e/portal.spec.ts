@@ -296,6 +296,7 @@ test('portal and approval pages pass the same accessibility checks', async ({ br
       [page, '/portal/tall-tales-books/details'], [page, '/portal/tall-tales-books/hours'],
       [page, '/portal/tall-tales-books/photos'], [page, '/portal/tall-tales-books/report'], [page, '/portal/account'],
       [adminTab, '/admin/approvals'], [adminTab, '/admin/business-logins'],
+      [adminTab, '/admin/plans'], [adminTab, '/admin/pages'], [adminTab, '/admin/design'],
     ];
     for (const [tab, path] of targets) await checkPage(tab, path);
     await admin.close();

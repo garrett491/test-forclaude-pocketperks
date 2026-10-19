@@ -254,43 +254,55 @@ export function themeCss(theme: Required<ThemeTokens>): string {
   const headingScale = Math.min(130, Math.max(85, theme.heading_scale)) / 100;
   const space = DENSITY[theme.density] ?? 1;
 
+  // Only what differs from the original look is written out. With nothing
+  // changed on the Design page this produces nothing at all, so the site's
+  // own stylesheet (tokens.css) stays exactly as it is.
+  const changed = (key: keyof ThemeTokens) => theme[key] !== DEFAULT_THEME[key];
   const lines: string[] = [];
   const set = (name: string, value: string | null | undefined) => {
     if (value) lines.push(`  ${name}: ${value};`);
   };
+  const colour = (key: keyof ThemeTokens, ...names: string[]) => {
+    if (changed(key)) for (const name of names) set(name, c(key));
+  };
 
-  set('--pp-bg', c('page_bg'));
-  set('--pp-bg-raised', c('surface_bg'));
-  // Components read --pp-surface and --pp-muted directly. Without these two
-  // lines the "Card background" and "Secondary text" controls did nothing.
-  set('--pp-surface', c('surface_bg'));
-  set('--pp-text', c('text'));
-  set('--pp-text-muted', c('muted'));
-  set('--pp-muted', c('muted'));
-  set('--pp-heading', c('heading'));
-  set('--pp-link', c('link'));
-  set('--pp-action-bg', c('button_bg'));
-  set('--pp-action-text', c('button_text'));
-  set('--pp-header-bg', c('header_bg'));
-  set('--pp-header-text', c('header_text'));
-  set('--pp-footer-bg', c('footer_bg'));
-  set('--pp-footer-text', c('footer_text'));
-  set('--pp-accent', c('accent'));
+  colour('page_bg', '--pp-bg');
+  // Components read --pp-surface and --pp-muted directly. Without these
+  // the "Card background" and "Secondary text" controls did nothing.
+  colour('surface_bg', '--pp-bg-raised', '--pp-surface');
+  colour('text', '--pp-text');
+  colour('muted', '--pp-text-muted', '--pp-muted');
+  colour('heading', '--pp-heading');
+  colour('link', '--pp-link');
+  colour('button_bg', '--pp-action-bg');
+  colour('button_text', '--pp-action-text');
+  colour('header_bg', '--pp-header-bg');
+  colour('header_text', '--pp-header-text');
+  colour('footer_bg', '--pp-footer-bg');
+  colour('footer_text', '--pp-footer-text');
+  colour('accent', '--pp-accent');
 
-  set('--pp-font-display', display);
-  set('--pp-font-body', body);
+  if (changed('font_display')) set('--pp-font-display', display);
+  if (changed('font_body')) set('--pp-font-body', body);
 
-  set('--pp-text-xs', `${(0.78 * scale).toFixed(3)}rem`);
-  set('--pp-text-sm', `${(0.875 * scale).toFixed(3)}rem`);
-  set('--pp-text-base', `${(1 * scale).toFixed(3)}rem`);
-  set('--pp-text-lg', `${(1.125 * scale).toFixed(3)}rem`);
-  set('--pp-text-xl', `clamp(${(1.25 * scale * headingScale).toFixed(3)}rem, 1.1rem + 0.6vw, ${(1.5 * scale * headingScale).toFixed(3)}rem)`);
-  set('--pp-text-2xl', `clamp(${(1.5 * scale * headingScale).toFixed(3)}rem, 1.3rem + 1.1vw, ${(2 * scale * headingScale).toFixed(3)}rem)`);
-  set('--pp-text-3xl', `clamp(${(1.9 * scale * headingScale).toFixed(3)}rem, 1.5rem + 2vw, ${(2.9 * scale * headingScale).toFixed(3)}rem)`);
-
-  for (const [i, base] of [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].entries()) {
-    set(`--pp-space-${i + 1}`, `${(base * space).toFixed(3)}rem`);
+  if (changed('text_scale') || changed('heading_scale')) {
+    set('--pp-text-xs', `${(0.78 * scale).toFixed(3)}rem`);
+    set('--pp-text-sm', `${(0.875 * scale).toFixed(3)}rem`);
+    set('--pp-text-base', `${(1 * scale).toFixed(3)}rem`);
+    set('--pp-text-lg', `${(1.125 * scale).toFixed(3)}rem`);
+    set('--pp-text-xl', `clamp(${(1.25 * scale * headingScale).toFixed(3)}rem, ${(1.1 * scale * headingScale).toFixed(3)}rem + 0.6vw, ${(1.5 * scale * headingScale).toFixed(3)}rem)`);
+    set('--pp-text-2xl', `clamp(${(1.5 * scale * headingScale).toFixed(3)}rem, ${(1.3 * scale * headingScale).toFixed(3)}rem + 1.1vw, ${(2 * scale * headingScale).toFixed(3)}rem)`);
+    set('--pp-text-3xl', `clamp(${(1.9 * scale * headingScale).toFixed(3)}rem, ${(1.5 * scale * headingScale).toFixed(3)}rem + 2vw, ${(2.9 * scale * headingScale).toFixed(3)}rem)`);
   }
 
-  return lines.length ? `:root {\n${lines.join('\n')}\n}` : '';
+  if (changed('density')) {
+    for (const [i, base] of [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].entries()) {
+      set(`--pp-space-${i + 1}`, `${(base * space).toFixed(3)}rem`);
+    }
+  }
+
+  // `:root:root` outranks the plain `:root` in tokens.css. The bundled
+  // stylesheet loads after this element, so with equal weight the defaults
+  // won and nothing chosen on the Design page ever showed on the site.
+  return lines.length ? `:root:root {\n${lines.join('\n')}\n}` : '';
 }

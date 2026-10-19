@@ -22,7 +22,7 @@ if (!block) return;
 const copy = (block.payload ?? {}) as Record<string, string>;
 ---
 
-<div class="signup-box">
+<div class="signup-box" data-signup-target>
   <NewsletterForm source={source} settings={settings}
     headline={copy.headline || undefined} body={copy.body || undefined}
     ctaLabel={copy.cta_label || undefined} finePrint={copy.fine_print || undefined} />

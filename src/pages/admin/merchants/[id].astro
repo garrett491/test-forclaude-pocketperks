@@ -4,6 +4,8 @@ import { str, bool, int, timestamp, writeFailure } from '../../../lib/admin';
 import { dayName, formatDate } from '../../../lib/format';
 import ImageUpload from '../../../components/ImageUpload.astro';
 import { imageUrl } from '../../../lib/format';
+import { resolvePlans, planFor } from '../../../lib/plans';
+import { getSiteChrome } from '../../../lib/queries';
 
 export const prerender = false;
 
@@ -270,8 +272,11 @@ const imageFor = async (key: 'logo' | 'cover') => {
   return data ?? null;
 };
 const [logoShown, coverShown] = await Promise.all([imageFor('logo'), imageFor('cover')]);
-const liveDealCap = merchant?.tier === 'standard' ? 2 : 3;
-const galleryCap = merchant?.tier === 'standard' ? 1 : merchant?.tier === 'pro' ? 3 : 9;
+// Limits and prices come from Plans & pricing, the same values the database enforces.
+const plans = resolvePlans((await getSiteChrome(Astro.locals)).settings['plans']);
+const currentPlan = planFor(plans, merchant?.tier);
+const liveDealCap = currentPlan.deal_limit;
+const galleryCap = currentPlan.gallery_limit;
 /** Live in the dashboard, but past its end date — so not on the site. */
 const hasEnded = (d: any) => d.status === 'active' && !!d.ends_at && new Date(d.ends_at).getTime() <= Date.now();
 const liveDealCount = merchantDeals.filter((d: any) =>
@@ -457,9 +462,11 @@ const liveDealCount = merchantDeals.filter((d: any) =>
         <div class="field">
           <label for="tier">Plan</label>
           <select class="input" id="tier" name="tier">
-            <option value="standard" selected={value('tier', 'standard') === 'standard'}>Standard — $59, 2 deals</option>
-            <option value="pro" selected={value('tier') === 'pro'}>Pro — $89, 3 deals</option>
-            <option value="premium" selected={value('tier') === 'premium'}>Premium — $119, 3 deals + featured</option>
+            {plans.tiers.map((p) => (
+              <option value={p.key} selected={value('tier', 'standard') === p.key}>
+                {p.name} — {p.price}, {p.deal_limit} {p.deal_limit === 1 ? 'deal' : 'deals'}, {p.gallery_limit} {p.gallery_limit === 1 ? 'photo' : 'photos'}
+              </option>
+            ))}
           </select>
           <p class="hint">The plan controls how many deals they can run. Changing it takes effect immediately.</p>
         </div>

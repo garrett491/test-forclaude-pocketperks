@@ -1,5 +1,7 @@
 ---
 import Admin from '../../../layouts/Admin.astro';
+import { resolvePlans, planFor } from '../../../lib/plans';
+import { getSiteChrome } from '../../../lib/queries';
 
 export const prerender = false;
 
@@ -32,7 +34,8 @@ const statuses = [
 // Live means Live and not yet ended — the same rule the plan limit uses.
 const liveDeals = (m: any) => (m.deals ?? []).filter((d: any) =>
   d.status === 'active' && (!d.ends_at || new Date(d.ends_at).getTime() > Date.now())).length;
-const dealCap = (tier: string) => (tier === 'standard' ? 2 : 3);
+const plans = resolvePlans((await getSiteChrome(Astro.locals)).settings['plans']);
+const dealCap = (tier: string) => planFor(plans, tier).deal_limit;
 ---
 
 <Admin title="Businesses" profile={profile}>

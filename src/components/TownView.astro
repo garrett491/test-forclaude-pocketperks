@@ -5,6 +5,7 @@ import Carousel from './Carousel.astro';
 import BusinessCard from './BusinessCard.astro';
 import EmptyState from './EmptyState.astro';
 import SignupBox from './SignupBox.astro';
+import NewsletterForm from './NewsletterForm.astro';
 
 /**
  * A town's front page: what is on offer here, best first.
@@ -33,6 +34,10 @@ const townParam = town ? `town=${town.slug}` : 'town=all';
 const carouselSeconds = Number(settings['carousel.seconds_per_slide'] ?? 8) || 8;
 const carouselAutoplay = settings['carousel.autoplay'] !== false;
 const facebook = (settings['social.facebook_url'] as string | undefined) || '';
+// The signup near the top uses the same wording, and the same on/off switch,
+// as the outlined box further down (Site content → Newsletter signup).
+const signupBlock = blocks['home.newsletter'];
+const signupCopy = (signupBlock?.payload ?? {}) as Record<string, string>;
 const how = blocks['home.how_it_works']?.payload as { steps?: { title: string; body: string }[] } | undefined;
 
 const businessCount = data.cards.length + data.quiet.length;
@@ -70,6 +75,13 @@ const stats = `${data.dealCount} ${data.dealCount === 1 ? 'deal' : 'deals'} from
     </div>
 
     {data.dealCount > 0 && <p class="town-stats">{stats}</p>}
+    {signupBlock && (
+      <div class="hero-signup" data-signup-target>
+        <NewsletterForm source="hero" settings={settings} inline
+          headline={signupCopy.headline || undefined} ctaLabel={signupCopy.cta_label || undefined}
+          finePrint={signupCopy.fine_print || undefined} />
+      </div>
+    )}
     {facebook && (
       <p class="town-social">
         <a href={facebook} target="_blank" rel="noopener noreferrer">
@@ -186,6 +198,15 @@ const stats = `${data.dealCount} ${data.dealCount === 1 ? 'deal' : 'deals'} from
     color: rgba(255, 255, 255, 0.82); font-variant-numeric: tabular-nums;
   }
   .town-hero :global(:focus-visible) { outline-color: var(--pp-lime-300); }
+  .hero-signup {
+    max-width: 40rem; margin-top: var(--pp-space-4);
+    padding: var(--pp-space-3) var(--pp-space-4);
+    border: 1px solid rgba(255, 255, 255, 0.28); border-radius: var(--pp-radius-inset);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .hero-signup :global(.input) { border-color: transparent; }
+  .hero-signup :global(.nl-status[data-state='ok']) { color: var(--pp-lime-300); }
+  .hero-signup :global(.nl-status[data-state='error']) { color: #F7B4AF; }
   .town-social { margin: var(--pp-space-2) 0 0; font-size: var(--pp-text-sm); }
   .town-social a { color: rgba(255, 255, 255, 0.9); display: inline-block; padding-block: 0.7rem; line-height: 1.4; }
   .town-social strong { color: var(--pp-lime-300); margin-left: 0.3em; text-decoration: underline; }

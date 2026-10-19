@@ -1,0 +1,115 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { writeFailure } from '../../lib/admin';
+import { EDITABLE_PAGES, renderSimpleText } from '../../lib/simpletext';
+
+export const prerender = false;
+
+/**
+ * Privacy, Terms and Accessibility, edited as plain text. Saving sets the
+ * page's "Last updated" date to today. An empty box puts the page back to
+ * its original built-in wording.
+ */
+const { db, profile } = Astro.locals;
+let error: string | null = null;
+let success: string | null = null;
+let savedKey: string | null = null;
+const typed: Record<string, string> = {};
+
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const key = String(form.get('block_key') ?? '');
+  const page = EDITABLE_PAGES.find((p) => p.key === key);
+  const body = String(form.get('body') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 30000);
+  typed[key] = body;
+  if (!page) {
+    error = 'That page could not be found.';
+  } else {
+    error = writeFailure(await db
+      .from('content_blocks')
+      .update({ payload: { body, updated: today() }, is_active: true })
+      .eq('block_key', key)
+      .select('id'));
+    if (!error) {
+      savedKey = key;
+      success = body
+        ? `${page.title} saved. The page shows it straight away, dated today.`
+        : `${page.title} is back to its original wording.`;
+    }
+  }
+}
+
+const { data: rows, error: loadError } = await db
+  .from('content_blocks').select('block_key, payload').like('block_key', 'page.%');
+const byKey = Object.fromEntries((rows ?? []).map((r: any) => [r.block_key, r.payload ?? {}]));
+const missing = !loadError && EDITABLE_PAGES.some((p) => !byKey[p.key]);
+---
+
+<Admin title="Pages" profile={profile}>
+  {success && <p class="form-success" role="status">{success}</p>}
+  {error && <p class="form-error" role="alert">{error}</p>}
+
+  {missing ? (
+    <section class="panel">
+      <h2>Not switched on yet</h2>
+      <p class="panel-hint">Run <code>supabase/migrations/0011_plans_and_pages.sql</code> in the Supabase SQL Editor, then reload this page.</p>
+    </section>
+  ) : (
+    <>
+      <div class="help">
+        <p><strong>How to format</strong></p>
+        <ul class="format-list">
+          <li>Leave a blank line between paragraphs.</li>
+          <li>Start a line with <code>## </code> for a heading, e.g. <code>## Cookies</code>.</li>
+          <li>Start lines with <code>- </code> for a bulleted list.</li>
+          <li><code>**words**</code> makes them bold. <code>[words](https://example.com)</code> makes a link.</li>
+          <li>Web and email addresses become links by themselves.</li>
+        </ul>
+        <p>
+          Your contact email and phone from Settings are added at the bottom of
+          each page automatically. These pages are drafts until reviewed by a lawyer.
+        </p>
+      </div>
+
+      {EDITABLE_PAGES.map((page) => {
+        const body = typed[page.key] ?? (byKey[page.key]?.body as string) ?? '';
+        return (
+          <section class="panel" id={page.key.replace('.', '-')}>
+            <div class="page-head">
+              <h2>{page.title}</h2>
+              <a class="btn btn-ghost btn-sm" href={page.path} target="_blank" rel="noopener">View page</a>
+            </div>
+            <p class="panel-hint">
+              Last updated {byKey[page.key]?.updated ?? 'not yet'}. Saving sets it to today.
+            </p>
+            <form method="post" class="stack">
+              <input type="hidden" name="block_key" value={page.key} />
+              <label class="sr-only" for={`${page.key}-body`}>{page.title} text</label>
+              <textarea class="input page-text" id={`${page.key}-body`} name="body" rows="18" maxlength="30000">{body}</textarea>
+              {savedKey === page.key && body && (
+                <details class="preview">
+                  <summary>Preview of what was saved</summary>
+                  <div class="preview-body" set:html={renderSimpleText(body)} />
+                </details>
+              )}
+              <div class="form-actions"><button class="btn btn-primary" type="submit">Save {page.title}</button></div>
+            </form>
+          </section>
+        );
+      })}
+    </>
+  )}
+</Admin>
+
+<style>
+  .format-list { margin: var(--pp-space-2) 0; padding-left: 1.2rem; }
+  .help p { margin: 0; }
+  .page-head { display: flex; justify-content: space-between; align-items: center; gap: var(--pp-space-2); flex-wrap: wrap; }
+  .page-head h2 { margin: 0; }
+  .page-text { width: 100%; font-size: var(--pp-text-sm); line-height: 1.55; }
+  .preview { font-size: var(--pp-text-sm); }
+  .preview summary { cursor: pointer; font-weight: 600; min-height: var(--pp-tap-min); display: flex; align-items: center; }
+  .preview-body { border: 1px solid var(--pp-line); border-radius: var(--pp-radius-inset); padding: var(--pp-space-3) var(--pp-space-4); background: var(--pp-paper); }
+</style>

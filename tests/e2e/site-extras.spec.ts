@@ -26,15 +26,33 @@ test('the footer lists every town, then "All towns", with no town twice', async 
   await expect(browse).toHaveText(['All deals', 'All businesses', 'Carrollton', 'Malvern', 'All towns']);
 });
 
-test('on a phone, the town button follows you down the page', async ({ page }) => {
+test('on a phone the header hides while scrolling down and returns on scroll up', async ({ page }) => {
   await page.goto('/deals');
-  const bar = page.locator('[data-town-bar]');
-  await expect(bar).toBeHidden();
+  const header = page.locator('[data-site-header]');
   await page.mouse.wheel(0, 1600);
-  await expect(bar).toBeVisible();
-  await expect(bar.getByRole('link', { name: /Facebook/ })).toHaveAttribute('href', 'https://www.facebook.com/pocketperks');
-  await bar.getByRole('button', { name: /Change town/ }).click();
+  await expect.poll(() => header.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(() => header.evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
+  await expect(header.getByRole('link', { name: 'Businesses' })).toBeInViewport();
+  await expect(header.getByRole('link', { name: /Facebook/ })).toHaveAttribute('href', 'https://www.facebook.com/pocketperks');
+  await header.getByRole('button', { name: /Change town/ }).click();
   await expect(page.getByRole('dialog', { name: 'Choose your town' })).toBeVisible();
+});
+
+test('the email signup is at the top of the homepage, and "Get deals" jumps to it anywhere', async ({ page }) => {
+  await page.goto('/');
+  const hero = page.locator('.town-hero [data-signup-target]');
+  await expect(hero).toBeInViewport();
+  await hero.getByLabel('Email address').fill('topsignup@example.com');
+  await hero.getByRole('button', { name: 'Send me deals' }).click();
+  await expect(hero.getByRole('status')).toContainText("on the list");
+  const row = (await db.query(`select source from subscribers where email = 'topsignup@example.com'`)).rows[0];
+  expect(row.source).toBe('hero');
+
+  await page.goto('/privacy');
+  await page.locator('[data-site-header]').getByRole('link', { name: /Get deals/ }).click();
+  await expect(page.locator('.signup-box input[type=email]')).toBeFocused();
+  await expect(page.locator('.signup-box')).toBeInViewport();
 });
 
 test('Facebook is linked in the header and under the homepage search', async ({ page }) => {
@@ -47,7 +65,8 @@ test('one outlined signup box on every page, and it can be switched off', async 
   for (const path of ['/', '/b/crossroads-pizza', '/deals', '/privacy']) {
     await page.goto(path);
     await expect(page.locator('.signup-box'), path).toHaveCount(1);
-    await expect(page.locator('form[data-newsletter]'), path).toHaveCount(1);
+    // One outlined box; the homepage also has the short signup at the top.
+    await expect(page.locator('form[data-newsletter]'), path).toHaveCount(path === '/' ? 2 : 1);
   }
   // On a business page it sits under the coupons, not at the very bottom.
   await page.goto('/b/crossroads-pizza');

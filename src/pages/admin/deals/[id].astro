@@ -2,6 +2,8 @@
 import Admin from '../../../layouts/Admin.astro';
 import { str, bool, int, timestamp, toLocalInput, writeFailure } from '../../../lib/admin';
 import ImageUpload from '../../../components/ImageUpload.astro';
+import { resolvePlans, planFor } from '../../../lib/plans';
+import { getSiteChrome } from '../../../lib/queries';
 
 export const prerender = false;
 
@@ -170,7 +172,7 @@ const state = liveState();
 
 const selectedMerchantId = submitted ? String(submitted.get('merchant_id') ?? '') : (deal?.merchant_id ?? preselect);
 const selectedMerchant = (merchants ?? []).find((m: any) => m.id === selectedMerchantId) as any;
-const cap = selectedMerchant?.tier === 'standard' ? 2 : 3;
+const cap = planFor(resolvePlans((await getSiteChrome(Astro.locals)).settings['plans']), selectedMerchant?.tier).deal_limit;
 ---
 
 <Admin title={isNew ? 'Add deal' : deal.headline} profile={profile}>

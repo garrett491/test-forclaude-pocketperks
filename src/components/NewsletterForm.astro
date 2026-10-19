@@ -5,6 +5,8 @@ interface Props {
   source: string;
   settings: SiteSettings;
   compact?: boolean;
+  /** One line: a short label, the email box and the button. For the top of the homepage. */
+  inline?: boolean;
   headline?: string;
   body?: string;
   ctaLabel?: string;
@@ -12,7 +14,7 @@ interface Props {
 }
 
 const {
-  source, settings, compact = false,
+  source, settings, compact = false, inline = false,
   headline = 'New deals, once a week',
   body = 'One email each week with what is new from local businesses.',
   ctaLabel = 'Send me deals',
@@ -29,7 +31,7 @@ const externalUrl = settings['newsletter.external_form_url'] as string | undefin
 const useExternal = mode === 'activecampaign_link' && !!externalUrl;
 
 const formId = `nl-${source.replace(/[^a-z0-9-]/gi, '-')}`;
-const Wrapper = compact ? 'div' : 'section';
+const Wrapper = compact || inline ? 'div' : 'section';
 
 /**
  * One email field. The old form also asked for a phone number, which is a
@@ -41,9 +43,15 @@ const Wrapper = compact ? 'div' : 'section';
 {/* The footer copy is not a landmark: the page body usually has its own
     signup panel, and two identically named regions confuse screen-reader
     navigation. */}
-<Wrapper class={`newsletter ${compact ? 'is-compact' : ''}`} aria-labelledby={compact ? undefined : `${formId}-title`}>
-  <h2 id={`${formId}-title`} class="nl-title">{headline}</h2>
-  <p class="nl-body">{body}</p>
+<Wrapper class={`newsletter ${compact ? 'is-compact' : ''} ${inline ? 'is-inline' : ''}`} aria-labelledby={compact || inline ? undefined : `${formId}-title`}>
+  {inline ? (
+    <p id={`${formId}-title`} class="nl-inline-title">{headline}</p>
+  ) : (
+    <>
+      <h2 id={`${formId}-title`} class="nl-title">{headline}</h2>
+      <p class="nl-body">{body}</p>
+    </>
+  )}
 
   {useExternal ? (
     <a href={externalUrl} class="btn btn-primary" rel="noopener noreferrer">{ctaLabel}</a>
@@ -87,6 +95,8 @@ const Wrapper = compact ? 'div' : 'section';
     .nl-fine, .nl-status { grid-column: 1 / -1; }
   }
   .nl-fine { font-size: var(--pp-text-xs); opacity: 0.75; margin: 0; }
+  .nl-inline-title { margin: 0; font-size: var(--pp-text-sm); font-weight: 700; }
+  .is-inline .nl-form { margin-top: 0; gap: var(--pp-space-2); }
   .nl-status:empty { display: none; }
   .nl-status[data-state='error'] {
     color: var(--pp-danger); font-size: var(--pp-text-sm); font-weight: 600;

@@ -3,6 +3,8 @@ import Base from '../layouts/Base.astro';
 import { getSiteChrome, listMerchants } from '../lib/queries';
 import MerchantLeadForm from '../components/MerchantLeadForm.astro';
 import { cachePublic } from '../lib/http';
+import { resolvePlans, limitLines, promoLive } from '../lib/plans';
+import { formatDate } from '../lib/format';
 
 cachePublic(Astro);
 const { settings } = await getSiteChrome(Astro.locals);
@@ -19,50 +21,25 @@ const email = settings['contact.email'] as string | undefined;
  * hundred. It lives here now, linked from the footer, where the merchants
  * who go looking for it will find it.
  *
- * Plan features are described exactly as the database enforces them. If the
- * plan sheet and the software ever disagree again, that is a bug.
+ * Plans, prices, wording and the promotion are edited on Admin → Plans &
+ * pricing. The first lines of each plan are written from the coupon and
+ * photo limits the database enforces, so the page and the software agree.
  */
-const plans = [
-  { name: 'Standard', price: '$59', per: 'per month', features: [
-      'Business profile page with hours, phone, address and directions',
-      'Up to 2 live deals at a time',
-      'Photo on every deal card',
-      'Listed in search and category browsing',
-      'Shareable link for each deal',
-    ], highlight: false },
-  { name: 'Pro', price: '$89', per: 'per month', features: [
-      'Everything in Standard',
-      'Up to 3 live deals at a time',
-      'Tagline on your profile and cards',
-      'Shown in "More local businesses" on other profiles',
-      'Included in the weekly email',
-      'Social media links on your profile',
-    ], highlight: true },
-  { name: 'Premium', price: '$119', per: 'per month', features: [
-      'Everything in Pro',
-      'Featured badge on your business card',
-      'A place in the featured carousel on your town’s page',
-      'Priority position in browsing',
-      'Top placement in the weekly email',
-    ], highlight: false },
-];
+const plans = resolvePlans(settings['plans']);
+const showPromo = promoLive(plans);
+const lowest = plans.tiers[0];
 ---
 
 <Base
   title="Advertise on Pocket Perks"
-  description="Put your business in front of local customers looking for a deal. Plans start at $59 a month, with a monthly report showing exactly what you got."
+  description={`Put your business in front of local customers looking for a deal. Plans start at ${lowest.price}${lowest.per ? ` ${lowest.per.replace(/^per /, "a ")}` : ""}, with a monthly report showing exactly what you got.`}
   canonicalPath="/for-business"
   breadcrumbs={[{ name: 'Home', href: '/' }, { name: 'For businesses', href: '/for-business' }]}
 >
   <header class="fb-head">
     <div class="wrap">
-      <h1>Get in front of local customers</h1>
-      <p class="lede">
-        Pocket Perks is where people around here look for a deal. Put your offer
-        on it, and every month we send you a plain report of what actually
-        happened: how many people saw it, how many tapped Call, how many asked
-        for directions.
-      </p>
+      <h1>{plans.headline}</h1>
+      <p class="lede">{plans.intro}</p>
       <div class="row">
         <a class="btn btn-primary" href="#enquiry">Get started</a>
         <a class="btn btn-outline" href="/businesses">See who's on it</a>
@@ -71,13 +48,21 @@ const plans = [
   </header>
 
   <div class="wrap section">
+    {showPromo && (
+      <p class="promo" role="note">
+        <strong>{plans.promo.text}</strong>
+        {plans.promo.ends_at && <span> Ends {formatDate(plans.promo.ends_at)}.</span>}
+      </p>
+    )}
+
     <div class="plans">
-      {plans.map((plan) => (
+      {plans.tiers.map((plan) => (
         <article class={`plan card ${plan.highlight ? 'is-highlight' : ''}`}>
+          {plan.highlight && <p class="popular">Most popular</p>}
           <h2>{plan.name}</h2>
           <p class="price"><strong>{plan.price}</strong> <span>{plan.per}</span></p>
           <ul class="list-plain features">
-            {plan.features.map((f) => <li>{f}</li>)}
+            {[...limitLines(plan), ...plan.features].map((f) => <li>{f}</li>)}
           </ul>
         </article>
       ))}
@@ -140,6 +125,15 @@ const plans = [
   /* The recommended plan is marked by the stitch, not by a different colour. */
   .plan.is-highlight { border-left: var(--pp-stitch); box-shadow: var(--pp-shadow-lift); }
   .plan h2 { font-size: var(--pp-text-xl); margin: 0; }
+  .popular {
+    align-self: flex-start; margin: 0; padding: 0.15em 0.7em; border-radius: var(--pp-radius-chip);
+    background: var(--pp-lime-100); color: var(--pp-green); font-size: var(--pp-text-xs); font-weight: 700;
+  }
+  .promo {
+    margin: 0 0 var(--pp-space-5); padding: var(--pp-space-3) var(--pp-space-4);
+    background: var(--pp-lime-100); border-left: var(--pp-stitch); border-radius: var(--pp-radius-inset);
+    color: var(--pp-ink);
+  }
   .price { margin: 0; }
   .price strong { font-family: var(--pp-font-display); font-size: var(--pp-text-2xl); color: var(--pp-green); }
   .price span { color: var(--pp-muted); font-size: var(--pp-text-sm); }

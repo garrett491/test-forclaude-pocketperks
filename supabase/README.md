@@ -37,11 +37,12 @@ SQL Editor → paste each file → Run, in this order:
 | 9 | `migrations/0008_location_carousel.sql` | Carousel speed/autoplay settings, area name, empty states |
 | 10 | `migrations/0009_production_pass.sql` | Carousel switch per business, short deal limits, image copies for phones, signup consent records, Terms/Accessibility links, town-chooser wording, expired deals no longer count against the plan |
 | 11 | `migrations/0010_business_portal.sql` | Business logins: signed change requests, approval, special words, per-business photo uploads, the portal's report. Also closes the analytics clean-up functions to the public |
+| 12 | `migrations/0011_plans_and_pages.sql` | Plans & pricing (coupon and photo limits now editable, enforced from the `plans` setting) and editable Privacy, Terms and Accessibility text |
 
-**Already running an older version?** Run any of 0006–0010 you have not run
+**Already running an older version?** Run any of 0006–0011 you have not run
 yet, in order. Every one is additive and safe to run more than once —
 nothing is dropped and no data is lost. The website keeps working before
-0009 and 0010 are applied (with the new features switched off), so
+0009, 0010 and 0011 are applied (with the new features switched off), so
 deploying the code first is safe; run them straight after.
 
 **How business logins stay contained (0010).** A business login has no row

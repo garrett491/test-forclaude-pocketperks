@@ -595,4 +595,53 @@ select tests.assert(
    = '11111111-1111-1111-1111-111111111111',
   '10.26 the change history names the administrator who approved it');
 
+-- =====================================================================
+-- 11. Plans & pricing, editable pages (0011)
+-- =====================================================================
+
+select tests.assert(
+  public.deal_limit_for_tier('standard') = 2 and public.gallery_limit_for_tier('premium') = 9
+  and public.gallery_limit_for_tier('standard') = 1 and public.deal_limit_for_tier('pro') = 3,
+  '11.1 out of the box the limits are exactly what they were');
+
+update public.site_settings
+   set value = jsonb_set(value, '{tiers}', (
+     select jsonb_agg(case when t ->> 'key' = 'premium' then t || '{"gallery_limit": 25}'::jsonb
+                           when t ->> 'key' = 'standard' then t || '{"deal_limit": 4}'::jsonb else t end)
+     from jsonb_array_elements(value -> 'tiers') t))
+ where key = 'plans';
+
+select tests.assert(
+  public.gallery_limit_for_tier('premium') = 25 and public.deal_limit_for_tier('standard') = 4,
+  '11.2 limits edited on Plans & pricing are the limits the database enforces');
+
+update public.merchants set tier = 'standard' where name = 'Limit Check Diner';
+do $$
+declare m uuid;
+begin
+  select id into m from public.merchants where name = 'Limit Check Diner';
+  insert into public.deals (merchant_id, headline, status) values (m, 'Allowed by the raised limit', 'active');
+end $$;
+select tests.assert(
+  (select count(*) from public.deals d join public.merchants m on m.id = d.merchant_id
+    where m.name = 'Limit Check Diner' and d.status = 'active' and (d.ends_at is null or d.ends_at > now())) = 3,
+  '11.3 a business can use a raised limit straight away');
+
+update public.site_settings
+   set value = jsonb_set(value, '{tiers}', (
+     select jsonb_agg(case when t ->> 'key' = 'standard' then t || '{"deal_limit": "lots"}'::jsonb else t end)
+     from jsonb_array_elements(value -> 'tiers') t))
+ where key = 'plans';
+select tests.assert(public.deal_limit_for_tier('standard') = 2,
+  '11.4 a blank or nonsense limit falls back to the original, never to unlimited');
+
+set role anon;
+select tests.assert_blocked(
+  $$update public.site_settings set value = '{}'::jsonb where key = 'plans'$$,
+  '11.5 the public cannot change plans or limits');
+select tests.assert(
+  (select count(*) from public.content_blocks where block_key like 'page.%') = 3,
+  '11.6 the three editable pages are readable by the public');
+reset role;
+
 do $$ begin raise notice '--- all guarantees hold ---'; end $$;

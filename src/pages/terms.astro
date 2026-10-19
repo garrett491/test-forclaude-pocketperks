@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { getSiteChrome } from '../lib/queries';
 import { cachePublic } from '../lib/http';
+import { editedPage } from '../lib/simpletext';
 
 /*
  * DRAFT TERMS. A sensible, plain-language starting point written for how
@@ -10,10 +11,12 @@ import { cachePublic } from '../lib/http';
  * governing-law line in particular) before relying on them.
  */
 cachePublic(Astro);
-const { settings } = await getSiteChrome(Astro.locals);
+const { settings, blocks } = await getSiteChrome(Astro.locals);
+// Text edited on Admin → Pages replaces the built-in text below.
+const edited = editedPage(blocks['page.terms']);
 const email = settings['contact.email'] as string | undefined;
 const siteName = (settings['site.name'] as string) || 'Pocket Perks';
-const updated = 'September 2026';
+const updated = edited?.updated ?? 'September 2026';
 ---
 
 <Base title="Terms of use" description={`The terms for using ${siteName}.`}
@@ -23,6 +26,8 @@ const updated = 'September 2026';
     <h1>Terms of use</h1>
     <p class="muted">Last updated {updated}.</p>
 
+    {edited ? <div class="edited" set:html={edited.html} /> : (
+      <>
     <p>
       {siteName} lists deals offered by local businesses. By using the site you
       agree to these terms. If you do not agree, please do not use it.
@@ -74,6 +79,9 @@ const updated = 'September 2026';
     <h2>Changes</h2>
     <p>We may update these terms. The date at the top shows when they last changed.</p>
 
+      </>
+    )}
+
     <h2>Contact</h2>
     {email ? <p><a href={`mailto:${email}?subject=Terms%20question`}>{email}</a></p> : <p>Use the contact details in the footer.</p>}
   </div>
@@ -83,4 +91,7 @@ const updated = 'September 2026';
   .prose { max-width: 44rem; }
   .prose h2 { font-size: var(--pp-text-xl); margin-top: var(--pp-space-6); }
   .prose p { color: var(--pp-muted); }
+  .prose :global(.edited h2) { font-size: var(--pp-text-xl); margin-top: var(--pp-space-6); }
+  .prose :global(.edited p), .prose :global(.edited li) { color: var(--pp-muted); }
+  .prose :global(.edited ul) { padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--pp-space-2); margin-bottom: var(--pp-space-4); }
 </style>

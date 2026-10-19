@@ -1,0 +1,199 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { writeFailure, timestamp, toLocalInput } from '../../lib/admin';
+import {
+  resolvePlans, limitLines, TIER_KEYS, DEAL_LIMIT_MAX, GALLERY_LIMIT_MAX, type PlansConfig,
+} from '../../lib/plans';
+
+export const prerender = false;
+
+/**
+ * Plans & pricing: the "Advertise" page and the coupon and photo limits
+ * the database enforces, edited in one place.
+ */
+const { db, profile } = Astro.locals;
+let error: string | null = null;
+let success: string | null = null;
+
+const { data: row, error: loadError } = await db
+  .from('site_settings').select('value').eq('key', 'plans').maybeSingle();
+const missing = !loadError && !row;
+let plans: PlansConfig = resolvePlans(row?.value);
+
+const whole = (form: FormData, key: string, max: number): number | null => {
+  const raw = String(form.get(key) ?? '').trim();
+  if (!/^\d{1,3}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n <= max ? n : null;
+};
+
+if (Astro.request.method === 'POST' && !missing) {
+  const form = await Astro.request.formData();
+  const highlight = String(form.get('highlight') ?? '');
+  const problems: string[] = [];
+
+  const tiers = TIER_KEYS.map((key) => {
+    const current = plans.tiers.find((t) => t.key === key)!;
+    const name = String(form.get(`${key}.name`) ?? '').trim();
+    const price = String(form.get(`${key}.price`) ?? '').trim();
+    const deal = whole(form, `${key}.deal_limit`, DEAL_LIMIT_MAX);
+    const gallery = whole(form, `${key}.gallery_limit`, GALLERY_LIMIT_MAX);
+    if (!name) problems.push(`Give the ${current.name} plan a name.`);
+    if (!price) problems.push(`Give the ${name || current.name} plan a price.`);
+    if (deal === null) problems.push(`${name || current.name}: coupons must be a whole number from 0 to ${DEAL_LIMIT_MAX}.`);
+    if (gallery === null) problems.push(`${name || current.name}: photos must be a whole number from 0 to ${GALLERY_LIMIT_MAX}.`);
+    return {
+      key,
+      name: name.slice(0, 40),
+      price: price.slice(0, 20),
+      per: String(form.get(`${key}.per`) ?? '').trim().slice(0, 30),
+      highlight: highlight === key,
+      features: String(form.get(`${key}.features`) ?? '')
+        .split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 15).map((l) => l.slice(0, 140)),
+      deal_limit: deal ?? current.deal_limit,
+      gallery_limit: gallery ?? current.gallery_limit,
+    };
+  });
+
+  const next: PlansConfig = {
+    headline: String(form.get('headline') ?? '').trim().slice(0, 120),
+    intro: String(form.get('intro') ?? '').trim().slice(0, 600),
+    promo: {
+      text: String(form.get('promo_text') ?? '').trim().slice(0, 200),
+      ends_at: timestamp(form, 'promo_ends_at'),
+    },
+    tiers,
+  };
+  if (!next.headline) problems.push('Give the page a headline.');
+
+  if (problems.length) {
+    error = problems.join(' ');
+    plans = resolvePlans(next);
+  } else {
+    error = writeFailure(await db
+      .from('site_settings')
+      .update({ value: next, updated_by: profile.id })
+      .eq('key', 'plans')
+      .select('key'));
+    if (!error) {
+      plans = resolvePlans(next);
+      success = 'Saved. The Advertise page and the plan limits have changed.';
+    } else {
+      plans = resolvePlans(next);
+    }
+  }
+}
+---
+
+<Admin title="Plans & pricing" profile={profile}>
+  <a slot="actions" class="btn btn-ghost btn-sm" href="/for-business" target="_blank" rel="noopener">View the page</a>
+
+  {success && <p class="form-success" role="status">{success}</p>}
+  {error && <p class="form-error" role="alert">{error}</p>}
+
+  {missing ? (
+    <section class="panel">
+      <h2>Not switched on yet</h2>
+      <p class="panel-hint">
+        Run <code>supabase/migrations/0011_plans_and_pages.sql</code> in the Supabase SQL Editor, then reload this page.
+        Until then the Advertise page shows the original plans.
+      </p>
+    </section>
+  ) : (
+    <form method="post" class="stack">
+      <p class="help">
+        This is what the <a href="/for-business" target="_blank" rel="noopener">Advertise page</a> shows.
+        The coupon and photo numbers are also the real limits: a business can’t
+        go over them, and its plan card lists them first, so the page never
+        promises more than the site allows. Lowering a limit doesn’t remove
+        anything a business already has; it stops them adding more.
+      </p>
+
+      <section class="panel">
+        <h2>Top of the page</h2>
+        <div class="field">
+          <label for="headline">Headline</label>
+          <input class="input" id="headline" name="headline" maxlength="120" required value={plans.headline} />
+        </div>
+        <div class="field">
+          <label for="intro">Introduction</label>
+          <textarea class="input" id="intro" name="intro" rows="3" maxlength="600">{plans.intro}</textarea>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Promotion <span class="opt">(optional)</span></h2>
+        <p class="panel-hint">A highlighted line above the plans, e.g. “First month free for new businesses.” Leave empty for none.</p>
+        <div class="form-grid cols-2">
+          <div class="field span-2">
+            <label for="promo_text">Promotion text</label>
+            <input class="input" id="promo_text" name="promo_text" maxlength="200" value={plans.promo.text} />
+          </div>
+          <div class="field">
+            <label for="promo_ends_at">Ends <span class="opt">(optional, Ohio time)</span></label>
+            <input class="input" id="promo_ends_at" name="promo_ends_at" type="datetime-local" value={toLocalInput(plans.promo.ends_at)} />
+            <p class="hint">It disappears by itself after this.</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="plan-grid">
+        {plans.tiers.map((plan) => (
+          <fieldset class="panel plan-edit">
+            <legend>{plan.key === 'standard' ? 'Plan 1' : plan.key === 'pro' ? 'Plan 2' : 'Plan 3'} — {plan.name}</legend>
+            <div class="field">
+              <label for={`${plan.key}-name`}>Name</label>
+              <input class="input" id={`${plan.key}-name`} name={`${plan.key}.name`} maxlength="40" required value={plan.name} />
+            </div>
+            <div class="two">
+              <div class="field">
+                <label for={`${plan.key}-price`}>Price</label>
+                <input class="input" id={`${plan.key}-price`} name={`${plan.key}.price`} maxlength="20" required value={plan.price} />
+              </div>
+              <div class="field">
+                <label for={`${plan.key}-per`}>Shown after the price</label>
+                <input class="input" id={`${plan.key}-per`} name={`${plan.key}.per`} maxlength="30" value={plan.per} />
+              </div>
+              <div class="field">
+                <label for={`${plan.key}-deals`}>Live coupons allowed</label>
+                <input class="input" id={`${plan.key}-deals`} name={`${plan.key}.deal_limit`} type="number"
+                       min="0" max={DEAL_LIMIT_MAX} step="1" required value={plan.deal_limit} />
+              </div>
+              <div class="field">
+                <label for={`${plan.key}-photos`}>Gallery photos allowed</label>
+                <input class="input" id={`${plan.key}-photos`} name={`${plan.key}.gallery_limit`} type="number"
+                       min="0" max={GALLERY_LIMIT_MAX} step="1" required value={plan.gallery_limit} />
+              </div>
+            </div>
+            <div class="field">
+              <label for={`${plan.key}-features`}>What’s included <span class="opt">(one per line)</span></label>
+              <textarea class="input" id={`${plan.key}-features`} name={`${plan.key}.features`} rows="7">{plan.features.join('\n')}</textarea>
+              <p class="hint">Shown under these lines, which come from the numbers above: {limitLines(plan).join(' · ')}</p>
+            </div>
+            <label class="switch">
+              <input type="radio" name="highlight" value={plan.key} checked={plan.highlight} />
+              <span>Mark as “Most popular”</span>
+            </label>
+          </fieldset>
+        ))}
+      </div>
+      <label class="switch">
+        <input type="radio" name="highlight" value="" checked={!plans.tiers.some((t) => t.highlight)} />
+        <span>No plan marked “Most popular”</span>
+      </label>
+
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save plans & pricing</button></div>
+    </form>
+  )}
+</Admin>
+
+<style>
+  .plan-grid { display: grid; gap: var(--pp-space-4); grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 72rem) { .plan-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .plan-edit { margin: 0; display: flex; flex-direction: column; gap: var(--pp-space-3); min-width: 0; }
+  .plan-edit legend { font-weight: 700; font-family: var(--pp-font-display); font-size: var(--pp-text-lg); }
+  .plan-edit .input { width: 100%; }
+  .two { display: grid; gap: var(--pp-space-3); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .opt { font-weight: 400; color: var(--pp-muted); font-size: var(--pp-text-sm); }
+  .panel .field + .field { margin-top: var(--pp-space-3); }
+</style>

@@ -23,23 +23,25 @@ const announceHref = announcement?.payload?.href as string | undefined;
 
 const showPicker = towns.length > 1;
 const facebook = (settings['social.facebook_url'] as string | undefined) || '';
+// The email signup is switched on and off under Site content.
+const showSignup = !!blocks['home.newsletter'];
 
-// The same wording as the town button in the header.
-const { town, showingAll, isDefault } = townContext;
-const townLabel = showingAll ? 'All towns' : isDefault || !town ? 'Pick your town' : town.name;
 ---
 
-{announceText && (
-  <div class="announce">
-    <div class="wrap announce-inner">
-      {announceHref
-        ? <a href={announceHref}>{announceText}</a>
-        : <span>{announceText}</span>}
+{/* One block that stays at the top: the announcement and the header move
+    together. On a phone it slides away while you scroll down and comes back
+    the moment you scroll up (site.js), so it never eats the screen. */}
+<header class="site-header" data-site-header>
+  {announceText && (
+    <div class="announce">
+      <div class="wrap announce-inner">
+        {announceHref
+          ? <a href={announceHref}>{announceText}</a>
+          : <span>{announceText}</span>}
+      </div>
     </div>
-  </div>
-)}
+  )}
 
-<header class="site-header">
   <div class="wrap header-inner">
     <a href="/" class="brand" aria-label="Pocket Perks, home">
       <img src={branding.logo} alt="" width="150" height="34" fetchpriority="high" />
@@ -61,13 +63,21 @@ const townLabel = showingAll ? 'All towns' : isDefault || !town ? 'Pick your tow
     </nav>
 
     <div class="header-action">
+      {showSignup && (
+        <a class="icon-link mail-link" href="/newsletter" data-signup-jump aria-label="Get deals by email">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3.5 6.5h17v11h-17z M3.5 7l8.5 6.5L20.5 7"/>
+          </svg>
+          <span class="icon-text" aria-hidden="true">Get deals</span>
+        </a>
+      )}
       {facebook && (
-        <a class="fb-link" href={facebook} target="_blank" rel="noopener noreferrer"
+        <a class="icon-link fb-link" href={facebook} target="_blank" rel="noopener noreferrer"
            aria-label="Pocket Perks on Facebook (opens in a new tab)">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             <path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1z"/>
           </svg>
-          <span class="fb-text">Facebook</span>
+          <span class="icon-text">Facebook</span>
         </a>
       )}
       {showPicker ? (
@@ -78,37 +88,6 @@ const townLabel = showingAll ? 'All towns' : isDefault || !town ? 'Pick your tow
     </div>
   </div>
 </header>
-
-{/* On a phone the header scrolls away; once it has, this slim bar stays at
-    the top so the town can be changed from anywhere on the page. Shown by
-    site.js only when the header is out of view; never on larger screens,
-    where the whole header already stays put. */}
-{(showPicker || facebook) && (
-  <div class="town-bar" data-town-bar hidden>
-    <div class="wrap town-bar-inner">
-      <a href="/" class="bar-brand" aria-label="Pocket Perks, home">
-        <img src={branding.logo} alt="" width="110" height="25" loading="lazy" />
-      </a>
-      <div class="bar-actions">
-        {facebook && (
-          <a class="fb-link" href={facebook} target="_blank" rel="noopener noreferrer"
-             aria-label="Pocket Perks on Facebook (opens in a new tab)">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-              <path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1z"/>
-            </svg>
-          </a>
-        )}
-        {showPicker && (
-          <button class="bar-town" type="button" data-town-open aria-label={`Change town. Currently ${townLabel}`}>
-            <span aria-hidden="true">📍</span>
-            <span class="bar-town-label">{townLabel}</span>
-            <span aria-hidden="true" class="bar-caret">▾</span>
-          </button>
-        )}
-      </div>
-    </div>
-  </div>
-)}
 
 <style>
   /* The announcement bar is content, so it is editable and schedulable from
@@ -123,21 +102,18 @@ const townLabel = showingAll ? 'All towns' : isDefault || !town ? 'Pick your tow
   .announce-inner { padding-block: var(--pp-space-2); }
   .announce a { color: var(--pp-lime-300); font-weight: 600; }
 
-  /* Sticky on larger screens, where there is height to spare. On a phone
-     the header scrolls away with the page, because a sticky two-row header
-     would permanently cover an eighth of the screen. */
+  /* Stays at the top on every screen, announcement included. On a phone it
+     slides up out of the way while scrolling down (site.js adds .is-tucked)
+     and slides back on the first scroll up. */
   .site-header {
-    position: relative; z-index: 20;
+    position: sticky; top: 0; z-index: 20;
     background: var(--pp-header-bg);
     border-bottom: 1px solid var(--pp-line);
+    transition: transform 0.25s ease;
   }
-  @media (min-width: 48rem) {
-    .site-header {
-      position: sticky; top: 0;
-      background: color-mix(in srgb, var(--pp-header-bg) 94%, transparent);
-      backdrop-filter: blur(8px);
-    }
-  }
+  .site-header.is-tucked { transform: translateY(-100%); }
+  @media (prefers-reduced-motion: reduce) { .site-header { transition: none; } }
+  @media (min-width: 48rem) { .site-header.is-tucked { transform: none; } }
 
   /* Phone: logo and town on the first row, the navigation on its own full
      row beneath, so every item is visible — none hide off the edge. */
@@ -162,41 +138,29 @@ const townLabel = showingAll ? 'All towns' : isDefault || !town ? 'Pick your tow
     display: flex; align-items: center; gap: var(--pp-space-2);
   }
 
-  /* Facebook: a small round icon; the word appears only where there is room. */
-  .fb-link {
+  /* Email signup and Facebook: small round icons; the words appear only
+     where there is room for them. */
+  .icon-link {
     display: inline-flex; align-items: center; justify-content: center; gap: var(--pp-space-1);
     min-width: 40px; height: 40px; padding-inline: var(--pp-space-2);
     border-radius: var(--pp-radius-chip);
-    color: #1877F2; background: var(--pp-surface);
-    border: 1px solid var(--pp-line);
+    background: var(--pp-surface); border: 1px solid var(--pp-line);
     font-size: var(--pp-text-sm); font-weight: 600; text-decoration: none; flex: none;
   }
+  .fb-link { color: #1877F2; }
   .fb-link:hover { border-color: #1877F2; }
-  .fb-text { display: none; color: var(--pp-header-text); }
-  @media (min-width: 64rem) { .header-action .fb-text { display: inline; } }
-
-  /* ---- The slim bar that follows you down the page on a phone ---- */
-  .town-bar {
-    position: fixed; inset: 0 0 auto 0; z-index: 30;
-    background: var(--pp-header-bg);
-    border-bottom: 1px solid var(--pp-line);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  .mail-link { color: var(--pp-green); }
+  .mail-link:hover { border-color: var(--pp-green); }
+  .icon-text { display: none; color: var(--pp-header-text); }
+  @media (min-width: 64rem) { .icon-text { display: inline; } }
+  @media (max-width: 47.99rem) {
+    .brand img { max-width: 124px; }
+    .header-action { gap: 6px; }
+    .icon-link { min-width: 36px; height: 36px; padding-inline: 0; }
   }
-  .town-bar[hidden] { display: none; }
-  @media (min-width: 48rem) { .town-bar { display: none !important; } }
-  .town-bar-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--pp-space-2); min-height: 52px; }
-  .bar-brand { display: flex; align-items: center; min-height: var(--pp-tap-min); }
-  .bar-brand img { height: 24px; width: auto; max-width: 110px; object-fit: contain; }
-  .bar-actions { display: flex; align-items: center; gap: var(--pp-space-2); min-width: 0; }
-  .bar-town {
-    display: inline-flex; align-items: center; gap: var(--pp-space-1);
-    min-height: 40px; padding-inline: var(--pp-space-3);
-    background: var(--pp-action-bg); color: var(--pp-action-text);
-    border: 0; border-radius: var(--pp-radius-chip);
-    font-size: var(--pp-text-sm); font-weight: 700; cursor: pointer; white-space: nowrap; min-width: 0;
-  }
-  .bar-town-label { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
-  .bar-caret { font-size: 0.8em; opacity: 0.8; }
+  /* The narrowest phones: Facebook is still under the homepage search and
+     in the footer, so its header icon gives way to the town button. */
+  @media (max-width: 23.4rem) { .header-action .fb-link { display: none; } }
 
   nav { grid-area: nav; min-width: 0; }
   .nav-list { display: flex; gap: var(--pp-space-1); flex-wrap: wrap; }
@@ -222,8 +186,6 @@ const townLabel = showingAll ? 'All towns' : isDefault || !town ? 'Pick your tow
 
   @media (max-width: 22rem) {
     .brand img { height: 26px; max-width: 110px; }
-    .bar-brand img { max-width: 80px; }
-    .bar-town-label { max-width: 6rem; }
-    .nav-list a { padding-inline: var(--pp-space-2); }
+    .nav-list a { padding-inline: 4px; font-size: var(--pp-text-xs); }
   }
 </style>

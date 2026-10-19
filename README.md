@@ -88,6 +88,8 @@ no signup route, so a stolen admin session cannot mint more administrators.
 | `/admin/approvals` | Changes sent by businesses: who signed, when, before and after. One click approves |
 | `/admin/business-logins` | Create business logins and sign-in links, reset special words, switch logins off |
 | `/admin/design` | Colours, fonts and sizes |
+| `/admin/pages` | Privacy, Terms and Accessibility text |
+| `/admin/plans` | The Advertise page: plans, prices, promotion, and each plan's coupon and photo limits (enforced) |
 | `/admin/settings` | Site details, SEO defaults, newsletter destination, carousel, towns, categories |
 
 Admin forms are ordinary HTML posts. They work without JavaScript; the only
@@ -129,7 +131,7 @@ editor.
   and `favicon.svg` are stand-ins traced from the brand colours. Export the
   real ones, then run `npm run images:brand` to regenerate `logo.png`,
   `apple-touch-icon.png` and `og-default.png` (the 1200×630 link preview).
-- **Run migrations 0009 and 0010** in Supabase (see `supabase/README.md`).
+- **Run migrations 0009, 0010 and 0011** in Supabase (see `supabase/README.md`).
 - **Have Privacy, Terms and Accessibility reviewed.** They describe what the
   code does, but they are drafts, not legal advice.
 - **Delete the old Google Apps Script deployment** once the domain is moved.

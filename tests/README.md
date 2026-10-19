@@ -82,6 +82,8 @@ bash tests/support/services.sh stop
 | `accessibility.spec.ts` | axe-core (WCAG 2.0–2.2 A/AA rules plus best practice) on every public page at phone and desktop widths; the homepage by keyboard alone; text enlarged to 200%. |
 | `admin.spec.ts` | Sign-in gate, non-admins refused, password reset; switches, deals, content and settings save, survive a reload and show on the site; Ohio-time end dates; validation (dates, hours, https links); plan limits explained; uploads preview, save, show whole and store the 1200px copy phones load; failed saves keep what was typed; archiving asks first. |
 | `portal.spec.ts` | Business portal: closed to visitors and non-members; a wrong special word sends nothing; coupons, ending a coupon, details, hours and photos all wait for approval; approve and reject (with note) from the admin; emails to both sides; the full new-login flow (link, password, name and special word, link works once, switch off); accessibility and no sideways scroll on every portal and approval page. |
+| `admin-editors.spec.ts` | Design saves change the public site (and Reset restores it); Plans & pricing changes the Advertise page and the enforced limits; Pages edits replace Privacy/Terms/Accessibility, safely, and an empty box restores the original. |
+| `site-extras.spec.ts` | Footer towns; header hides on scroll down and returns on scroll up (phones); top-of-page email signup and the "Get deals" jump; Facebook links; one signup box per page; slim featured strip. |
 | `forms.spec.ts` | Newsletter signup (with and without JavaScript), consent record, unsubscribe and re-signup, business enquiry reaching the admin, click tracking without IP addresses, robots filtered out. |
 
 ## What these tests cannot tell you

@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { getSiteChrome } from '../lib/queries';
 import { cachePublic } from '../lib/http';
+import { editedPage } from '../lib/simpletext';
 
 /*
  * An accessibility statement and a way to report problems. It describes
@@ -9,11 +10,13 @@ import { cachePublic } from '../lib/http';
  * certified conformance, which only a manual audit could support.
  */
 cachePublic(Astro);
-const { settings } = await getSiteChrome(Astro.locals);
+const { settings, blocks } = await getSiteChrome(Astro.locals);
+// Text edited on Admin → Pages replaces the built-in text below.
+const edited = editedPage(blocks['page.accessibility']);
 const email = settings['contact.email'] as string | undefined;
 const phone = settings['contact.phone_display'] as string | undefined;
 const siteName = (settings['site.name'] as string) || 'Pocket Perks';
-const updated = 'September 2026';
+const updated = edited?.updated ?? 'September 2026';
 ---
 
 <Base title="Accessibility" description={`${siteName}'s commitment to an accessible website, and how to tell us about a problem.`}
@@ -23,6 +26,8 @@ const updated = 'September 2026';
     <h1>Accessibility</h1>
     <p class="muted">Last updated {updated}.</p>
 
+    {edited ? <div class="edited" set:html={edited.html} /> : (
+      <>
     <p>
       We want everyone to be able to find and use a local deal, including people
       who use a screen reader, a keyboard, voice control, zoom or larger text. We
@@ -54,6 +59,8 @@ const updated = 'September 2026';
       what happened. We will reply and, where we can, provide the information
       another way while we fix it.
     </p>
+      </>
+    )}
     {email && <p><a class="btn btn-primary" href={`mailto:${email}?subject=Accessibility%20problem`}>Email {email}</a></p>}
     {phone && <p>Or call <a href={`tel:${phone.replace(/[^0-9+]/g, '')}`}>{phone}</a>.</p>}
   </div>
@@ -63,5 +70,8 @@ const updated = 'September 2026';
   .prose { max-width: 44rem; }
   .prose h2 { font-size: var(--pp-text-xl); margin-top: var(--pp-space-6); }
   .prose p, .prose li { color: var(--pp-muted); }
+  .prose :global(.edited h2) { font-size: var(--pp-text-xl); margin-top: var(--pp-space-6); }
+  .prose :global(.edited p), .prose :global(.edited li) { color: var(--pp-muted); }
+  .prose :global(.edited ul) { padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--pp-space-2); margin-bottom: var(--pp-space-4); }
   .prose ul { padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--pp-space-2); margin-bottom: var(--pp-space-4); }
 </style>
