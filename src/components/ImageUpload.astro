@@ -69,11 +69,15 @@ const safeId = name.replace(/[^a-z0-9_-]/gi, '-');
   <div class="field alt-field">
     <label for={`${safeId}-alt`}>Describe the image</label>
     <input class="input" id={`${safeId}-alt`} name={`${name}_alt`} maxlength="200"
-           value={current?.alt_text ?? ''} data-alt
+           value={current?.alt_text ?? ''} data-alt autocomplete="off"
            placeholder={kind === 'logo' ? 'Crossroads Pizza logo' : 'Storefront on Canton Road'} />
     <p class="hint">
-      Read aloud by screen readers. Describe what is in it. If it contains words
-      that matter — a price, a date — include them here.
+      {kind === 'logo'
+        ? <>Example: <em>Crossroads Pizza logo</em>.</>
+        : <>Example: <em>Our wood-fired oven with a fresh pepperoni pizza</em>.</>}
+      {' '}Read aloud by screen readers, so describe what is in it. If it
+      contains words that matter, such as a price or a date, include them.
+      Never an email address.
     </p>
   </div>
 

@@ -1,7 +1,7 @@
 ---
 import type { Deal } from '../lib/types';
 import MediaFrame from './MediaFrame.astro';
-import { expiryLabel, isEndingSoon, isNew, truncate } from '../lib/format';
+import { expiryLabel, isEndingSoon, isNew, truncate, safePhotoText } from '../lib/format';
 
 /**
  * One deal, for lists of a single business's offers (its own page, and
@@ -38,7 +38,7 @@ const badge = deal.badge
   <div class="art">
     <MediaFrame
       asset={art} mode="box" ratio={16 / 10} kind={artIsLogo ? 'logo' : 'photo'}
-      alt={deal.image ? (deal.image.alt_text || deal.headline) : ''}
+      alt={deal.image ? (safePhotoText(deal.image.alt_text) ?? deal.headline) : ''}
       name={merchant.name} width={640} priority={priority}
       sizes="(min-width: 75rem) 360px, (min-width: 48rem) 45vw, 94vw"
     />

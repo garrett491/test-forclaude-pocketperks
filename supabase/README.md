@@ -39,8 +39,9 @@ SQL Editor → paste each file → Run, in this order:
 | 11 | `migrations/0010_business_portal.sql` | Business logins: signed change requests, approval, special words, per-business photo uploads, the portal's report. Also closes the analytics clean-up functions to the public |
 | 12 | `migrations/0011_plans_and_pages.sql` | Plans & pricing (coupon and photo limits now editable, enforced from the `plans` setting) and editable Privacy, Terms and Accessibility text |
 | 13 | `migrations/0012_deal_slug_history.sql` | Remembers old deal web addresses so they redirect (301) when a deal's address is changed in the admin. Undo: `rollbacks/0012_deal_slug_history_down.sql` |
+| 14 | `migrations/0013_clean_photo_text.sql` | Clears photo descriptions and captions that are an email address, an id or a web link (old values are kept in a private backup table). Undo: `rollbacks/0013_clean_photo_text_down.sql` |
 
-**Already running an older version?** Run any of 0006–0012 you have not run
+**Already running an older version?** Run any of 0006–0013 you have not run
 yet, in order. Every one is additive and safe to run more than once —
 nothing is dropped and no data is lost. The website keeps working before
 0009, 0010 and 0011 are applied (with the new features switched off), so

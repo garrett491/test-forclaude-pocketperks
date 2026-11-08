@@ -99,3 +99,20 @@ describe('contact links', () => {
       .toEqual(['Mon–Fri · 9 AM – 5 PM', 'Sun · Closed']);
   });
 });
+
+import { safePhotoText } from '../../src/lib/format';
+
+describe('safePhotoText', () => {
+  it('keeps real descriptions and captions', () => {
+    expect(safePhotoText('  Our wood-fired oven  ')).toBe('Our wood-fired oven');
+    expect(safePhotoText('Open 7 days @ the square')).toBe('Open 7 days @ the square');
+  });
+  it('drops emails, ids, links and blanks', () => {
+    expect(safePhotoText('garrettmlong0223@gmail.com')).toBeNull();
+    expect(safePhotoText('Photo by bob@example.com')).toBeNull();
+    expect(safePhotoText('11111111-1111-1111-1111-111111111111')).toBeNull();
+    expect(safePhotoText('see www.example.com')).toBeNull();
+    expect(safePhotoText('   ')).toBeNull();
+    expect(safePhotoText(null)).toBeNull();
+  });
+});

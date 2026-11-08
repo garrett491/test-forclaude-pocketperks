@@ -1,7 +1,7 @@
 ---
 import type { GalleryItem } from '../lib/types';
 import MediaFrame from './MediaFrame.astro';
-import { imageUrl } from '../lib/format';
+import { imageUrl, safePhotoText } from '../lib/format';
 
 interface Props { items: GalleryItem[]; businessName: string; }
 const { items, businessName } = Astro.props;
@@ -20,13 +20,13 @@ if (!items.length) return;
         <button class="shot" type="button"
                 data-gallery-open data-index={index}
                 data-full={imageUrl(item.media)}
-                data-caption={item.caption ?? ''}
+                data-caption={safePhotoText(item.caption) ?? ''}
                 aria-label={`Open photo ${index + 1} of ${items.length} from ${businessName}`}>
           <MediaFrame asset={item.media} mode="box" ratio={4 / 3} kind="photo"
-                      alt={item.media?.alt_text || item.caption || `${businessName} photo ${index + 1}`}
+                      alt={safePhotoText(item.media?.alt_text) ?? safePhotoText(item.caption) ?? `${businessName} photo ${index + 1}`}
                       name={businessName} width={640} sizes="(min-width: 48rem) 240px, 60vw" />
         </button>
-        {item.caption && <p class="caption">{item.caption}</p>}
+        {safePhotoText(item.caption) && <p class="caption">{safePhotoText(item.caption)}</p>}
       </li>
     ))}
   </ul>

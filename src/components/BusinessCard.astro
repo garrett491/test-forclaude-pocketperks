@@ -2,7 +2,7 @@
 import type { Merchant } from '../lib/types';
 import MediaFrame from './MediaFrame.astro';
 import { cardDeals, moreDealsLabel } from '../lib/listing';
-import { expiryLabel, isEndingSoon, openStatus, truncate } from '../lib/format';
+import { expiryLabel, isEndingSoon, openStatus, truncate, safePhotoText } from '../lib/format';
 
 /**
  * The business card: who they are, and up to three of their live deals.
@@ -56,7 +56,7 @@ function couponBadge(deal: (typeof shown)[number]) {
   {band && (
     <MediaFrame
       asset={band} mode="box" ratio={2} kind={bandIsLogo ? 'logo' : 'photo'}
-      alt={bandIsLogo ? '' : (band.alt_text || '')}
+      alt={bandIsLogo ? '' : (safePhotoText(band.alt_text) ?? '')}
       name={merchant.name} width={640} priority={priority}
       sizes="(min-width: 75rem) 360px, (min-width: 48rem) 45vw, 94vw"
       class="biz-band"

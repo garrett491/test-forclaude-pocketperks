@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { safePhotoText } from './format';
 
 /**
  * Image upload, shared by the admin (/api/admin/upload) and the business
@@ -75,7 +76,9 @@ export async function storeImage(
 
   const width = parseInt(String(form.get('width') ?? ''), 10) || null;
   const height = parseInt(String(form.get('height') ?? ''), 10) || null;
-  const altText = String(form.get('alt_text') ?? '').trim().slice(0, 200);
+  // An email, id or link is never a photo description (browser autofill once
+  // put a login email here). It is dropped rather than refusing the upload.
+  const altText = safePhotoText(String(form.get('alt_text') ?? '').slice(0, 200)) ?? '';
 
   // Server-generated names. A client-supplied filename is a path-traversal
   // and overwrite vector, and nothing useful is lost by discarding it.

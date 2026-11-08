@@ -6,6 +6,7 @@ import ImageUpload from '../../../components/ImageUpload.astro';
 import MediaFrame from '../../../components/MediaFrame.astro';
 import { loadBusiness, pendingFor, mediaForRequests } from '../../../lib/portal';
 import { submitChange } from '../../../lib/portal-submit';
+import { safePhotoText } from '../../../lib/format';
 
 export const prerender = false;
 
@@ -28,6 +29,8 @@ if (Astro.request.method === 'POST') {
     caption = String(form.get('caption') ?? '').trim();
     if (!mediaId) {
       error = 'Choose a photo first, and wait for it to finish uploading.';
+    } else if (caption && !safePhotoText(caption)) {
+      error = 'That caption looks like an email address or a web link. Describe the photo instead.';
     } else {
       const result = await submitChange(Astro.locals, merchant, 'gallery_add', null,
         { media_id: mediaId, caption }, form);
@@ -93,7 +96,8 @@ const full = snapshot.gallery.length >= snapshot.gallery_limit;
                  hint="Any shape; photos are never cropped. Only upload photos you own or have permission to use." />
     <div class="field">
       <label for="caption">Caption <span class="opt">(optional)</span></label>
-      <input class="input" id="caption" name="caption" maxlength="160" value={caption} />
+      <input class="input" id="caption" name="caption" maxlength="160" value={caption} autocomplete="off" />
+      <p class="hint">Example: Friday night fish fry.</p>
     </div>
     <SignOff name={signedName} idPrefix="add" />
   </form>

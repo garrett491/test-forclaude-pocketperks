@@ -3,7 +3,7 @@ import Admin from '../../../layouts/Admin.astro';
 import { str, bool, int, timestamp, writeFailure } from '../../../lib/admin';
 import { dayName, formatDate } from '../../../lib/format';
 import ImageUpload from '../../../components/ImageUpload.astro';
-import { imageUrl } from '../../../lib/format';
+import { imageUrl, safePhotoText } from '../../../lib/format';
 import { resolvePlans, planFor } from '../../../lib/plans';
 import { getSiteChrome } from '../../../lib/queries';
 
@@ -40,15 +40,19 @@ if (Astro.request.method === 'POST') {
       error = 'Choose a photo first.';
     } else {
       const altText = str(form, 'gallery_media_id_alt');
-      if (altText !== null) await db.from('media').update({ alt_text: altText }).eq('id', mediaId);
-      const result = await db.from('merchant_gallery').insert({
+      const caption = str(form, 'gallery_caption');
+      if ((altText && !safePhotoText(altText)) || (caption && !safePhotoText(caption))) {
+        error = 'That photo description or caption looks like an email address, an id or a web link. Describe what is in the photo instead.';
+      }
+      if (!error && altText !== null) await db.from('media').update({ alt_text: altText }).eq('id', mediaId);
+      const result = error ? null : await db.from('merchant_gallery').insert({
         merchant_id: id,
         media_id: mediaId,
         caption: str(form, 'gallery_caption'),
         sort_order: int(form, 'gallery_sort', 50),
       }).select('id');
       // The tier trigger raises a message already written for a human.
-      error = writeFailure(result);
+      if (result) error = writeFailure(result);
       if (!error) success = 'Photo added.';
     }
   } else if (intent === 'gallery-remove' && !isNew) {
@@ -59,7 +63,10 @@ if (Astro.request.method === 'POST') {
     }
   } else if (intent === 'gallery-order' && !isNew) {
     const rowId = str(form, 'gallery_id');
-    if (rowId) {
+    const caption = str(form, 'gallery_caption');
+    if (caption && !safePhotoText(caption)) {
+      error = 'That photo description or caption looks like an email address, an id or a web link. Describe what is in the photo instead.';
+    } else if (rowId) {
       error = writeFailure(await db.from('merchant_gallery').update({
         sort_order: int(form, 'gallery_sort'),
         caption: str(form, 'gallery_caption'),
@@ -170,7 +177,8 @@ if (Astro.request.method === 'POST') {
       for (const [idKey, altKey] of [['logo_media_id', 'logo_media_id_alt'], ['cover_media_id', 'cover_media_id_alt']]) {
         const mediaId = str(form, idKey);
         const alt = str(form, altKey);
-        if (mediaId) {
+        if (mediaId && alt && !safePhotoText(alt)) error = 'That photo description or caption looks like an email address, an id or a web link. Describe what is in the photo instead.';
+        else if (mediaId) {
           const altError = writeFailure(await db.from('media').update({ alt_text: alt ?? '' }).eq('id', mediaId).select('id'), false);
           if (altError) error = altError;
         }
@@ -637,7 +645,7 @@ const liveDealCount = merchantDeals.filter((d: any) =>
                 <input type="hidden" name="gallery_id" value={row.id} />
                 <div class="field">
                   <label class="sr-only" for={`cap-${row.id}`}>Caption</label>
-                  <input class="input tiny" id={`cap-${row.id}`} name="gallery_caption"
+                  <input class="input tiny" id={`cap-${row.id}`} name="gallery_caption" autocomplete="off"
                          value={row.caption ?? ''} placeholder="Caption (optional)" maxlength="160" />
                 </div>
                 <div class="field">
@@ -666,7 +674,7 @@ const liveDealCount = merchantDeals.filter((d: any) =>
           <div class="form-grid cols-2">
             <div class="field">
               <label for="gallery_caption">Caption</label>
-              <input class="input" id="gallery_caption" name="gallery_caption" maxlength="160" />
+              <input class="input" id="gallery_caption" name="gallery_caption" maxlength="160" autocomplete="off" />
             </div>
             <div class="field">
               <label for="gallery_sort">Order</label>

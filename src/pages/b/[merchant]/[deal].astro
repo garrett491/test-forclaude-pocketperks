@@ -7,7 +7,7 @@ import { getDeal, getMerchant, findMovedDeal } from '../../../lib/queries';
 import { cachePublic, markUnavailable } from '../../../lib/http';
 import { logDataError } from '../../../lib/errors';
 import {
-  imageUrl, expiryLabel, telHref, directionsHref, formatAddress, openStatus, formatDate,
+  imageUrl, expiryLabel, telHref, directionsHref, formatAddress, openStatus, formatDate, safePhotoText,
 } from '../../../lib/format';
 import type { Deal, Merchant } from '../../../lib/types';
 
@@ -113,7 +113,7 @@ const offerSchema = deal && merchant ? {
             {/* The whole image. A flyer's prices, dates and small print are
                 never cut off to make it fit. */}
             <MediaFrame asset={art} mode="fit" kind={artIsLogo ? 'logo' : 'photo'}
-                        alt={deal.image ? (deal.image.alt_text || deal.headline) : ''}
+                        alt={deal.image ? (safePhotoText(deal.image.alt_text) ?? deal.headline) : ''}
                         name={merchant.name} width={1200} priority={true}
                         sizes="(min-width: 60rem) 760px, 94vw" />
           </div>

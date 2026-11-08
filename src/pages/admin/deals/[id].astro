@@ -2,7 +2,7 @@
 import Admin from '../../../layouts/Admin.astro';
 import { str, bool, int, timestamp, toLocalInput, writeFailure } from '../../../lib/admin';
 import ImageUpload from '../../../components/ImageUpload.astro';
-import { slugify } from '../../../lib/format';
+import { slugify, safePhotoText } from '../../../lib/format';
 import { resolvePlans, planFor } from '../../../lib/plans';
 import { getSiteChrome } from '../../../lib/queries';
 
@@ -107,7 +107,8 @@ if (Astro.request.method === 'POST') {
 
       const imageId = str(form, 'image_media_id');
       const imageAlt = str(form, 'image_media_id_alt');
-      if (imageId) error = writeFailure(await db.from('media').update({ alt_text: imageAlt ?? '' }).eq('id', imageId).select('id'), false);
+      if (imageId && imageAlt && !safePhotoText(imageAlt)) error = 'That photo description or caption looks like an email address, an id or a web link. Describe what is in the photo instead.';
+      else if (imageId) error = writeFailure(await db.from('media').update({ alt_text: imageAlt ?? '' }).eq('id', imageId).select('id'), false);
 
       if (payload.starts_at && payload.ends_at && new Date(payload.ends_at) <= new Date(payload.starts_at)) {
         error = 'The end date has to be after the start date.';

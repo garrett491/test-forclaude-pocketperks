@@ -210,6 +210,23 @@ export function formatDate(iso: string | null | undefined, withYear = true): str
 }
 
 /**
+ * Text for a photo's description or caption, or null if it should not be
+ * shown. Throws out anything that looks like an email address, an internal
+ * id (uuid) or a web address, which is how a browser's autofill once put a
+ * login email into gallery descriptions. Used everywhere a photo
+ * description reaches the public site.
+ */
+const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+const UUID_LIKE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const URL_LIKE = /(https?:\/\/|www\.)\S+/i;
+export function safePhotoText(text: string | null | undefined): string | null {
+  const t = String(text ?? '').trim();
+  if (!t) return null;
+  if (EMAIL_LIKE.test(t) || UUID_LIKE.test(t) || URL_LIKE.test(t)) return null;
+  return t;
+}
+
+/**
  * The same rule as the database's slugify(): lowercase letters and numbers,
  * with single dashes between words. "$50 Party Pack" -> "50-party-pack".
  */
