@@ -273,7 +273,7 @@ const cap = planFor(resolvePlans((await getSiteChrome(Astro.locals)).settings['p
 
         {restrictionsSupported && (
           <div class="field span-2">
-            <label for="restrictions">Key limits, shown on cards</label>
+            <label for="restrictions">Key limits, shown on the deal page</label>
             <input class="input" id="restrictions" name="restrictions" maxlength="120"
                    value={value('restrictions')} placeholder="Dine-in only · Min. $20 · One per visit" />
             <p class="hint">

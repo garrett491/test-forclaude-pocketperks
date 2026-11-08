@@ -15,6 +15,9 @@ const Heading = headingLevel;
 const merchant = deal.merchant!;
 const href = `/b/${merchant.slug}/${deal.slug}`;
 const expiry = expiryLabel(deal);
+const desc = deal.description?.trim() || null;
+/** The fine print lives on the deal page; the card only says it exists. */
+const hasTerms = !!(deal.restrictions?.trim() || deal.terms?.trim());
 
 /**
  * The deal's own image, then the business photo, then the logo. A logo
@@ -58,8 +61,7 @@ const badge = deal.badge
       <a href={href} class="stretch">{deal.headline}</a>
     </Heading>
 
-    {deal.description && <p class="desc">{truncate(deal.description, 110)}</p>}
-    {deal.restrictions && <p class="limits">{deal.restrictions}</p>}
+    {desc && <p class="desc">{truncate(desc, 200)}</p>}
 
     {deal.coupon_code && (
       <div class="stitch-panel code-panel">
@@ -70,6 +72,7 @@ const badge = deal.badge
 
     <div class="meta">
       {expiry && <span class:list={['expiry', { 'is-soon': isEndingSoon(deal) }]}>{expiry}</span>}
+      {hasTerms && <a class="terms-link" href={href}>Terms apply</a>}
       <span class="see" aria-hidden="true">See deal →</span>
     </div>
   </div>
@@ -96,8 +99,12 @@ const badge = deal.badge
   .headline a { color: var(--pp-text); text-decoration: none; }
   .headline a:hover { color: var(--pp-green); text-decoration: underline; }
 
-  .desc { font-size: var(--pp-text-sm); color: var(--pp-muted); margin: 0; }
-  .limits { font-size: var(--pp-text-xs); color: var(--pp-muted); margin: 0; font-weight: 600; }
+  .desc {
+    font-size: var(--pp-text-sm); color: var(--pp-muted); margin: 0;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+  /* Above the card-wide link, so it can be tapped on its own. */
+  .terms-link { position: relative; z-index: 2; color: var(--pp-muted); font-weight: 600; }
 
   .code-panel { display: flex; align-items: baseline; gap: var(--pp-space-2); margin: var(--pp-space-1) 0 0; }
   .code-label {

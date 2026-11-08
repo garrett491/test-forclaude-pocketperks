@@ -116,7 +116,10 @@ test.describe('changes persist and show on the site', () => {
     await pub.goto('/');
     const card = pub.locator('.biz-card', { hasText: 'Tall Tales Books' }).first();
     await expect(card.locator('.coupon')).toHaveCount(3);
-    await expect(card.getByText('Used paperbacks only')).toBeVisible();
+    // The limits live on the deal page; the card just says they exist.
+    const added = card.locator('.coupon', { hasText: 'Buy 3 paperbacks, get 1 free' });
+    await expect(added.getByRole('link', { name: 'Terms apply' })).toBeVisible();
+    await expect(card.getByText('Used paperbacks only')).toHaveCount(0);
     await visitor.close();
 
     // A fourth live deal is over the Pro plan's three: refused, with the reason.
@@ -129,7 +132,7 @@ test.describe('changes persist and show on the site', () => {
   test('a deal end date is Ohio time and the deal disappears exactly then', async ({ page }) => {
     await page.goto('/admin/deals/c0000000-0000-0000-0000-000000000004');
     await page.getByLabel('Ends (Ohio time)').fill('2031-06-30T23:59');
-    await page.getByRole('textbox', { name: 'Key limits, shown on cards' }).fill('Excludes signed first editions');
+    await page.getByRole('textbox', { name: 'Key limits, shown on the deal page' }).fill('Excludes signed first editions');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('status').first()).toContainText('Saved');
     const row = await one(`select ends_at, restrictions from deals where id = 'c0000000-0000-0000-0000-000000000004'`);

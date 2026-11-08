@@ -471,7 +471,12 @@ html { scroll-padding-top: calc(var(--header-h, 0px) + 8px); }
   color: var(--pp-text);
 }
 .coupon-badge { margin-right: var(--pp-space-2); vertical-align: 0.1em; }
-.coupon-desc { margin: 0.2rem 0 0; font-size: var(--pp-text-sm); color: var(--pp-muted); }
+.coupon-desc {
+  margin: 0.2rem 0 0; font-size: var(--pp-text-sm); color: var(--pp-muted);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+/* Above the card-wide link, so it can be tapped on its own. */
+.coupon-terms { position: relative; z-index: 2; color: var(--pp-muted); }
 .coupon-meta {
   margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.15rem var(--pp-space-3);
   font-size: var(--pp-text-xs); color: var(--pp-muted); font-weight: 600;

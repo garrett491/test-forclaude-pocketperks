@@ -14,7 +14,8 @@ import { expiryLabel, isEndingSoon, openStatus, truncate, safePhotoText } from '
  * The whole card is one link to the business page — a single target, so a
  * thumb can land anywhere on it, and keyboard and screen-reader users meet
  * exactly one link per business instead of a cluster of them. The coupon
- * lines are plain text inside it.
+ * lines are plain text inside it, apart from a small "Terms apply" link
+ * when a deal has fine print (that lives on the deal page).
  */
 interface Props {
   merchant: Merchant;
@@ -82,20 +83,21 @@ function couponBadge(deal: (typeof shown)[number]) {
         {shown.map((deal) => {
           const expiry = expiryLabel(deal);
           const badge = couponBadge(deal);
-          const details = [deal.restrictions, deal.coupon_code ? `Code ${deal.coupon_code}` : null].filter(Boolean);
+          const details = [deal.coupon_code ? `Code ${deal.coupon_code}` : null].filter(Boolean);
+          const desc = deal.description?.trim() || null;
+          const hasTerms = !!(deal.restrictions?.trim() || deal.terms?.trim());
           return (
             <li class="coupon" data-track-impression data-deal-id={deal.id} data-merchant-id={merchant.id}>
               <p class="coupon-headline">
                 {badge && <span class={`badge badge-${badge.style} coupon-badge`}>{badge.label}</span>}
                 {deal.headline}
               </p>
-              {shown.length === 1 && deal.description && (
-                <p class="coupon-desc">{truncate(deal.description, 110)}</p>
-              )}
-              {(expiry || details.length > 0) && (
+              {desc && <p class="coupon-desc">{truncate(desc, 200)}</p>}
+              {(expiry || details.length > 0 || hasTerms) && (
                 <p class="coupon-meta">
                   {expiry && <span class:list={['coupon-expiry', { 'is-soon': isEndingSoon(deal) }]}>{expiry}</span>}
                   {details.map((d) => <span>{d}</span>)}
+                  {hasTerms && <a class="coupon-terms" href={`/b/${merchant.slug}/${deal.slug}`}>Terms apply</a>}
                 </p>
               )}
             </li>
