@@ -209,6 +209,14 @@ export function formatDate(iso: string | null | undefined, withYear = true): str
   });
 }
 
+/**
+ * The same rule as the database's slugify(): lowercase letters and numbers,
+ * with single dashes between words. "$50 Party Pack" -> "50-party-pack".
+ */
+export function slugify(input: string | null | undefined): string {
+  return String(input ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
+}
+
 /** "Sep 24, 2026, 3:05 PM", in Ohio time. For signatures and history. */
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '';

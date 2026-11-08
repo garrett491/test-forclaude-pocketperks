@@ -644,4 +644,30 @@ select tests.assert(
   '11.6 the three editable pages are readable by the public');
 reset role;
 
+-- =====================================================================
+-- 12. Deal web addresses (0012)
+-- =====================================================================
+
+update public.deals set slug = 'cookie-deal' where headline = 'Free cookie with coffee';
+update public.deals set slug = 'cookie-deal-2' where headline = 'Free cookie with coffee';
+
+select tests.assert(
+  (select count(*) from public.deal_slug_redirects r join public.deals d on d.id = r.deal_id
+    where d.headline = 'Free cookie with coffee' and r.old_slug in ('free-cookie-with-coffee', 'cookie-deal')) = 2,
+  '12.1 every previous address of a deal is remembered');
+
+select tests.assert_blocked(
+  $$update public.deals set slug = 'Not A Slug!' where headline = 'Free cookie with coffee'$$,
+  '12.2 a web address must be lowercase letters, numbers and dashes');
+
+set role anon;
+select tests.assert(
+  (select count(*) from public.deal_slug_redirects where old_slug = 'cookie-deal') = 1,
+  '12.3 the public can look up where an old address went');
+select tests.assert_blocked(
+  $$insert into public.deal_slug_redirects (merchant_id, old_slug, deal_id)
+    select merchant_id, 'hijack', id from public.deals limit 1$$,
+  '12.4 nobody can add redirects by hand');
+reset role;
+
 do $$ begin raise notice '--- all guarantees hold ---'; end $$;

@@ -28,6 +28,8 @@ for f in \
   migrations/0010_business_portal.sql \
   migrations/0011_plans_and_pages.sql \
   migrations/0011_plans_and_pages.sql \
+  migrations/0012_deal_slug_history.sql \
+  migrations/0012_deal_slug_history.sql \
   seed.sql
 do
   psql -h "$PGHOST" -p "$PGPORT" -d "$DB" -v ON_ERROR_STOP=1 -q -f "$DIR/$f"

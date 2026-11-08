@@ -319,6 +319,30 @@ export async function getDeal(merchantSlug: string, dealSlug: string): Promise<D
   return (data as unknown as Deal) ?? null;
 }
 
+/**
+ * Where a deal's old web address now points, or null. Used when
+ * /b/<business>/<deal> finds nothing: if the deal was renamed, the visitor
+ * is sent on to its current address. Never throws: before migration 0012,
+ * or on any error, the page simply shows "not found" as it always did.
+ */
+export async function findMovedDeal(merchantSlug: string, oldSlug: string): Promise<string | null> {
+  try {
+    const { data: merchant } = await publicDb.from('merchants').select('id').eq('slug', merchantSlug).maybeSingle();
+    if (!merchant) return null;
+    const { data: moved } = await publicDb
+      .from('deal_slug_redirects').select('deal_id')
+      .eq('merchant_id', (merchant as { id: string }).id).eq('old_slug', oldSlug).maybeSingle();
+    if (!moved) return null;
+    // Through the deals policy: a paused or ended deal is not redirected to.
+    const { data: deal } = await publicDb
+      .from('deals').select('slug').eq('id', (moved as { deal_id: string }).deal_id).maybeSingle();
+    const slug = (deal as { slug: string } | null)?.slug;
+    return slug && slug !== oldSlug ? slug : null;
+  } catch {
+    return null;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Merchants                                                           */
 /* ------------------------------------------------------------------ */

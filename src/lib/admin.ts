@@ -187,6 +187,9 @@ export function humanError(error: { code?: string; message?: string } | null): s
     return message.replace(/^.*?ERROR:\s*/i, '');
   }
 
+  if (error.code === '23505' && /deals_merchant_slug/.test(message))
+    return 'Another deal from this business already uses that web address. Choose a different one.';
+  if (/deals_slug_format/.test(message)) return 'The web address can only use lowercase letters, numbers and dashes, up to 80 characters.';
   if (error.code === '23505') return 'Something with that name or address already exists.';
   if (error.code === '23503') return 'That references a record that no longer exists. Reload and try again.';
 

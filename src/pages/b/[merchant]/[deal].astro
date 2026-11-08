@@ -3,7 +3,7 @@ import Base from '../../../layouts/Base.astro';
 import DealCard from '../../../components/DealCard.astro';
 import MediaFrame from '../../../components/MediaFrame.astro';
 import ServiceNotice from '../../../components/ServiceNotice.astro';
-import { getDeal, getMerchant } from '../../../lib/queries';
+import { getDeal, getMerchant, findMovedDeal } from '../../../lib/queries';
 import { cachePublic, markUnavailable } from '../../../lib/http';
 import { logDataError } from '../../../lib/errors';
 import {
@@ -33,6 +33,14 @@ try {
 // An ended deal is a 404 by design: the database stops returning expired
 // offers, so an old shared link lands on a page pointing at what is running
 // now, not on an offer the business would refuse at the counter.
+// A renamed deal: its old address sends people on to the new one, for good.
+if (!unavailable && !deal) {
+  const moved = await findMovedDeal(merchantSlug!, dealSlug!);
+  if (moved) {
+    Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=300');
+    return Astro.redirect(`/b/${merchantSlug}/${moved}`, 301);
+  }
+}
 if (!unavailable && (!deal || !merchant)) return Astro.rewrite('/404');
 
 if (unavailable) markUnavailable(Astro);

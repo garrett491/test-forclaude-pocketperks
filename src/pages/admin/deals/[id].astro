@@ -2,6 +2,7 @@
 import Admin from '../../../layouts/Admin.astro';
 import { str, bool, int, timestamp, toLocalInput, writeFailure } from '../../../lib/admin';
 import ImageUpload from '../../../components/ImageUpload.astro';
+import { slugify } from '../../../lib/format';
 import { resolvePlans, planFor } from '../../../lib/plans';
 import { getSiteChrome } from '../../../lib/queries';
 
@@ -17,7 +18,7 @@ let success: string | null = null;
 let submitted: FormData | null = null;
 
 const [{ data: merchants }, { data: badges }, restrictionsProbe] = await Promise.all([
-  db.from('merchants').select('id, name, tier, status').neq('status', 'archived').order('name'),
+  db.from('merchants').select('id, name, slug, tier, status').neq('status', 'archived').order('name'),
   db.from('badges').select('id, label').eq('is_active', true).order('label'),
   db.from('deals').select('restrictions').limit(1),
 ]);
@@ -96,6 +97,13 @@ if (Astro.request.method === 'POST') {
         status: String(form.get('status') ?? 'draft'),
         image_media_id: str(form, 'image_media_id'),
       };
+
+      // The web address. Blank lets the database make it from the headline
+      // (always for a new deal). An address that changes is remembered, and
+      // the old one redirects to the new one (migration 0012).
+      const typedSlug = slugify(str(form, 'slug'));
+      if (bool(form, 'slug_from_headline')) (payload as Record<string, unknown>).slug = '';
+      else if (typedSlug) (payload as Record<string, unknown>).slug = typedSlug.slice(0, 80);
 
       const imageId = str(form, 'image_media_id');
       const imageAlt = str(form, 'image_media_id_alt');
@@ -220,6 +228,25 @@ const cap = planFor(resolvePlans((await getSiteChrome(Astro.locals)).settings['p
           <input class="input" id="headline" name="headline" required minlength="3" maxlength="120"
                  value={value('headline')} placeholder="$10 off any large pizza" />
           <p class="hint">Say the saving plainly. This is the line people scan.</p>
+        </div>
+
+        <div class="field span-2">
+          <label for="slug">Web address</label>
+          <div class="slug-row">
+            <span class="slug-prefix">/b/{selectedMerchant?.slug ?? deal?.merchant?.slug ?? 'business'}/</span>
+            <input class="input" id="slug" name="slug" maxlength="80"
+                   value={value('slug')} placeholder={isNew ? 'made from the headline' : ''}
+                   autocomplete="off" spellcheck="false" autocapitalize="off" />
+          </div>
+          <label class="switch">
+            <input type="checkbox" name="slug_from_headline" checked={submitted ? bool(submitted, 'slug_from_headline') : false} />
+            <span>Make it from the headline when I save</span>
+          </label>
+          <p class="hint">
+            Lowercase letters, numbers and dashes. Leave it blank on a new deal to
+            make it from the headline. If you change it, the old address keeps
+            working: visitors are sent on to the new one.
+          </p>
         </div>
 
         <div class="field span-2">
@@ -375,6 +402,9 @@ const cap = planFor(resolvePlans((await getSiteChrome(Astro.locals)).settings['p
 
 <style>
   .image-hint { margin-bottom: var(--pp-space-3); }
+  .slug-row { display: flex; align-items: center; gap: var(--pp-space-2); flex-wrap: wrap; }
+  .slug-row .input { flex: 1 1 12rem; min-width: 0; }
+  .slug-prefix { font-size: var(--pp-text-sm); color: var(--pp-muted); overflow-wrap: anywhere; }
   .dup-form {
     display: flex; align-items: center; gap: var(--pp-space-3);
     flex-wrap: wrap; margin-top: var(--pp-space-4);
