@@ -1,7 +1,7 @@
 ---
 import Admin from '../../../layouts/Admin.astro';
 import { str, bool, int, timestamp, writeFailure } from '../../../lib/admin';
-import { dayName, formatDate } from '../../../lib/format';
+import { dayName, formatDate, slugify } from '../../../lib/format';
 import ImageUpload from '../../../components/ImageUpload.astro';
 import { imageUrl, safePhotoText } from '../../../lib/format';
 import { resolvePlans, planFor } from '../../../lib/plans';
@@ -14,12 +14,14 @@ const { id } = Astro.params;
 const isNew = id === 'new';
 
 let error: string | null = null;
+/** Set when a category was just added: the form keeps everything typed. */
+let keepTyped = false;
 let success: string | null = null;
 /** What was typed, kept when a save fails so nothing has to be re-entered. */
 let submitted: FormData | null = null;
 
 const [{ data: categories }, { data: towns }, carouselProbe, onlineProbe] = await Promise.all([
-  db.from('categories').select('id, name').order('sort_order'),
+  db.from('categories').select('id, name, sort_order').order('sort_order'),
   db.from('towns').select('id, name, state_code').order('sort_order'),
   db.from('merchants').select('show_in_carousel').limit(1),
   db.from('merchants').select('is_online').limit(1),
@@ -118,6 +120,32 @@ if (Astro.request.method === 'POST') {
     if (!error) return Astro.redirect(
       `/admin/merchants?saved=${encodeURIComponent('Business archived. It is no longer on the site.')}`, 302
     );
+  } else if (intent === 'save' && (form.get('add_category') || str(form, 'new_category'))) {
+    /**
+     * "Add category" (or Enter in its box): create the category and select
+     * it, keeping everything typed. The business itself is saved by the
+     * next click on Save, so nothing is saved by surprise.
+     */
+    submitted = form;
+    const catName = str(form, 'new_category');
+    const existing = (categories ?? []).find((c: any) => slugify(c.name) === slugify(catName));
+    if (!catName) error = 'Type the new category’s name first.';
+    else if (catName.length > 60) error = 'Keep the category name to 60 characters or fewer.';
+    else if (existing) error = `There is already a category called “${existing.name}”. Pick it from the list.`;
+    else {
+      const sortOrder = Math.max(0, ...(categories ?? []).map((c: any) => c.sort_order ?? 0)) + 10;
+      const result = await db.from('categories')
+        .insert({ name: catName, sort_order: sortOrder, is_active: true })
+        .select('id, name, sort_order').maybeSingle();
+      error = writeFailure(result);
+      if (!error && result.data) {
+        (categories as any[]).push(result.data);
+        form.set('category_id', (result.data as any).id);
+        form.delete('new_category');
+        keepTyped = true;
+        success = `Category “${catName}” added and selected. Click ${isNew ? 'Create business' : 'Save changes'} to save the business.`;
+      }
+    }
   } else {
     submitted = form;
     const name = str(form, 'name');
@@ -261,7 +289,7 @@ if (flash && !success) success = decodeURIComponent(flash);
 
 // Only a failed save keeps the typed values; a successful one shows the
 // saved record, which is the proof it worked.
-if (!error) submitted = null;
+if (!error && !keepTyped) submitted = null;
 
 const value = <T,>(key: string, fallback: T | string = ''): T | string =>
   submitted ? String(submitted.get(key) ?? fallback) : (merchant?.[key] ?? fallback);
@@ -319,6 +347,8 @@ const liveDealCount = merchantDeals.filter((d: any) =>
 
   <form method="post" class="stack">
     <input type="hidden" name="intent" value="save" />
+    {/* Pressing Enter in any box saves, as before, rather than the "Add category" button below. */}
+    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Save</button>
 
     <fieldset class="group">
       <legend>The basics</legend>
@@ -337,6 +367,15 @@ const liveDealCount = merchantDeals.filter((d: any) =>
               <option value={c.id} selected={value('category_id') === c.id}>{c.name}</option>
             ))}
           </select>
+          <div class="new-category">
+            <label for="new_category">Not in the list? Add a category</label>
+            <div class="new-category-row">
+              <input class="input" id="new_category" name="new_category" maxlength="60"
+                     placeholder="e.g. Pet Care" autocomplete="off" />
+              <button class="btn btn-outline" type="submit" name="add_category" value="1" formnovalidate>Add category</button>
+            </div>
+            <p class="hint">Saved straight away and selected for this business. Rename or reorder categories under Settings.</p>
+          </div>
         </div>
 
         <div class="field">
@@ -729,6 +768,10 @@ const liveDealCount = merchantDeals.filter((d: any) =>
 </Admin>
 
 <style>
+  .new-category { margin-top: var(--pp-space-3); }
+  .new-category label { font-size: var(--pp-text-sm); font-weight: 600; }
+  .new-category-row { display: flex; gap: var(--pp-space-2); flex-wrap: wrap; margin-top: var(--pp-space-1); }
+  .new-category-row .input { flex: 1 1 12rem; }
   /* An online-only business has no address or opening hours to fill in. */
   form:has(input[name="is_online"]:checked) .offline-only { display: none; }
   .hours-hint { margin-bottom: var(--pp-space-3); }
