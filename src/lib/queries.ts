@@ -2,7 +2,7 @@ import { publicDb, isConfigured } from './supabase';
 import { must, logDataError, DataUnavailableError } from './errors';
 import { memo } from './memo';
 import {
-  groupDealsByMerchant, compareDeals, compareMerchants, paginate, safeTerm, type Page,
+  groupDealsByMerchant, compareDeals, compareMerchants, localFirst, paginate, safeTerm, type Page,
 } from './listing';
 import type {
   Merchant, Deal, Town, Category, NavItem, ContentBlock, SiteSettings, GalleryItem, MerchantHours,
@@ -56,9 +56,27 @@ async function checkSchema(): Promise<boolean> {
   return current;
 }
 
+/**
+ * The same safety for migration 0014 (online-only businesses): until it is
+ * run, the site behaves exactly as before. Checked again every few minutes.
+ */
+let onlineCheck: { current: boolean; checkedAt: number } | null = null;
+
+async function hasOnlineSchema(): Promise<boolean> {
+  if (onlineCheck && (onlineCheck.current || Date.now() - onlineCheck.checkedAt < 5 * 60_000)) return onlineCheck.current;
+  const { error } = await publicDb.from('merchants').select('is_online').limit(1);
+  // A genuine outage is not cached; the next request asks again.
+  if (error && error.code !== '42703' && error.code !== 'PGRST204') return false;
+  onlineCheck = { current: !error, checkedAt: Date.now() };
+  return onlineCheck.current;
+}
+
+/** "In this town": the town's own businesses, plus online-only ones. */
+const inTownOrOnline = (townId: string) => `town_id.eq.${townId},is_online.is.true`;
+
 const MEDIA_BASE = 'id, bucket_id, storage_path, alt_text, width, height';
 
-function fields(current: boolean) {
+function fields(current: boolean, online = false) {
   const media = current ? `${MEDIA_BASE}, variants` : MEDIA_BASE;
   const merchant = `
     id, slug, name, tagline, description,
@@ -67,6 +85,7 @@ function fields(current: boolean) {
     tier, is_featured, display_priority, seo_title, seo_description,
     category_id, town_id, created_at, published_at,
     ${current ? 'show_in_carousel,' : ''}
+    ${online ? 'is_online,' : ''}
     category:categories ( id, slug, name, icon_key, sort_order, seo_title, seo_description ),
     town:towns ( id, slug, name, state_code, latitude, longitude, seo_title, seo_description ),
     logo:media!merchants_logo_media_id_fkey ( ${media} ),
@@ -77,12 +96,13 @@ function fields(current: boolean) {
     ${current ? 'restrictions,' : ''}
     badge:badges ( id, slug, label, style_key ),
     image:media!deals_image_media_id_fkey ( ${media} )`;
-  return { media, merchant, deal };
+  return { media, merchant, deal, online };
 }
 
 async function F() {
   if (!isConfigured) throw new DataUnavailableError('configuration', { message: 'Supabase is not configured' });
-  return fields(await hasCurrentSchema());
+  const [current, online] = await Promise.all([hasCurrentSchema(), hasOnlineSchema()]);
+  return fields(current, online);
 }
 
 export const PAGE_SIZE = 24;
@@ -200,12 +220,20 @@ export async function getTown(slug: string, locals?: App.Locals): Promise<Town |
 
 /** Live deals per town id, for the first-visit town chooser. */
 export async function getTownDealCounts(): Promise<Map<string, number>> {
+  const { online } = await F();
   const data = must('town deal counts',
-    await publicDb.from('deals').select('id, merchant:merchants!inner ( town_id )'));
+    await publicDb.from('deals').select(`id, merchant:merchants!inner ( town_id${online ? ', is_online' : ''} )`));
   const counts = new Map<string, number>();
+  let onlineDeals = 0;
   for (const row of (data ?? []) as any[]) {
+    if (row.merchant?.is_online) { onlineDeals += 1; continue; }
     const id = row.merchant?.town_id;
     if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  // Online-only deals are available in every town.
+  if (onlineDeals) {
+    const towns = (must('towns for deal counts', await publicDb.from('towns').select('id')) ?? []) as any[];
+    for (const t of towns) counts.set(t.id, (counts.get(t.id) ?? 0) + onlineDeals);
   }
   return counts;
 }
@@ -222,10 +250,13 @@ export async function getCategoriesWithCounts(
   const townId = await townIdForSlug(townSlug);
   if (townSlug && !townId) return [];
 
+  const { online } = await F();
   let dealsQuery = publicDb.from('deals').select('id, merchant:merchants!inner ( category_id, town_id )');
-  if (townId) dealsQuery = dealsQuery.eq('merchant.town_id', townId);
+  if (townId) dealsQuery = online
+    ? dealsQuery.or(inTownOrOnline(townId), { referencedTable: 'merchant' })
+    : dealsQuery.eq('merchant.town_id', townId);
   let merchantsQuery = publicDb.from('merchants').select('id, category_id');
-  if (townId) merchantsQuery = merchantsQuery.eq('town_id', townId);
+  if (townId) merchantsQuery = online ? merchantsQuery.or(inTownOrOnline(townId)) : merchantsQuery.eq('town_id', townId);
 
   const [catsRes, dealsRes, merchantsRes] = await Promise.all([
     publicDb.from('categories').select('id, slug, name, icon_key, sort_order, seo_title, seo_description').order('sort_order'),
@@ -277,7 +308,9 @@ export async function listLiveDeals(filters: ListingFilters = {}, limit = 500): 
   if ((filters.categorySlug && !categoryId) || (filters.townSlug && !townId)) return [];
 
   let q = publicDb.from('deals').select(`${f.deal}, merchant:merchants!inner ( ${f.merchant} )`);
-  if (townId) q = q.eq('merchant.town_id', townId);
+  if (townId) q = f.online
+    ? q.or(inTownOrOnline(townId), { referencedTable: 'merchant' })
+    : q.eq('merchant.town_id', townId);
   if (categoryId) q = q.eq('merchant.category_id', categoryId);
   if (filters.featuredOnly) q = q.eq('is_featured', true);
   if (filters.endingSoon) {
@@ -378,13 +411,27 @@ export async function listMerchants(filters: ListingFilters = {}): Promise<Page<
   }
 
   let q = publicDb.from('merchants').select(f.merchant, { count: 'exact' });
-  if (townId) q = q.eq('town_id', townId);
+  const term = filters.query?.trim() ? safeTerm(filters.query) : '';
+  // Online-only businesses are in every town. With a search term the town
+  // test is done below rather than as a second "or" in the same query.
+  const townInCode = !!(townId && f.online && term);
+  if (townId && !townInCode) q = f.online ? q.or(inTownOrOnline(townId)) : q.eq('town_id', townId);
   if (categoryId) q = q.eq('category_id', categoryId);
-  if (filters.query?.trim()) {
-    const term = safeTerm(filters.query);
-    if (term) q = q.or(`name.ilike.%${term}%,tagline.ilike.%${term}%`);
-  }
+  if (term) q = q.or(`name.ilike.%${term}%,tagline.ilike.%${term}%`);
+  // Local businesses first, online-only ones after.
+  if (f.online) q = q.order('is_online');
   const from = (page - 1) * pageSize;
+  if (townInCode) {
+    const all = (must('business list', await q
+      .order('is_featured', { ascending: false })
+      .order('display_priority', { ascending: false })
+      .order('name')
+      .limit(1000)) ?? []) as unknown as Merchant[];
+    const inTown = all.filter((m) => m.town_id === townId || m.is_online);
+    const items = inTown.slice(from, from + pageSize);
+    await attachLiveDeals(items);
+    return { items, total: inTown.length, page, pageSize, pageCount: Math.max(1, Math.ceil(inTown.length / pageSize)) };
+  }
   const result = await q
     .order('is_featured', { ascending: false })
     .order('display_priority', { ascending: false })
@@ -473,10 +520,10 @@ export async function listMerchantsWithoutLiveDeals(filters: {
   if ((filters.categorySlug && !categoryId) || (filters.townSlug && !townId)) return [];
 
   let q = publicDb.from('merchants').select(`${f.merchant}, deals ( id )`);
-  if (townId) q = q.eq('town_id', townId);
+  if (townId) q = f.online ? q.or(inTownOrOnline(townId)) : q.eq('town_id', townId);
   if (categoryId) q = q.eq('category_id', categoryId);
   const data = must('businesses without deals', await q.order('name'));
-  return ((data ?? []) as unknown as Merchant[])
+  return localFirst((data ?? []) as unknown as Merchant[])
     .filter((m) => (m.deals?.length ?? 0) === 0)
     .map((m) => ({ ...m, deals: [] }))
     .slice(0, filters.limit ?? 12);
@@ -604,16 +651,24 @@ export async function searchEverything(rawTerm: string, townSlug?: string, limit
   if (townIds.length) orFields.push(`town_id.in.(${townIds.join(',')})`);
 
   let merchantQuery = publicDb.from('merchants').select(f.merchant).or(orFields.join(','));
-  if (townId) merchantQuery = merchantQuery.eq('town_id', townId);
+  // With online-only businesses the town test is done below, since this
+  // query already has its "or".
+  if (townId && !f.online) merchantQuery = merchantQuery.eq('town_id', townId);
 
   let dealQuery = publicDb
     .from('deals')
     .select(`${f.deal}, merchant:merchants!inner ( ${f.merchant} )`)
     .or(`headline.ilike.%${term}%,description.ilike.%${term}%,terms.ilike.%${term}%`);
-  if (townId) dealQuery = dealQuery.eq('merchant.town_id', townId);
+  if (townId) dealQuery = f.online
+    ? dealQuery.or(inTownOrOnline(townId), { referencedTable: 'merchant' })
+    : dealQuery.eq('merchant.town_id', townId);
 
-  const [merchantRes, dealRes] = await Promise.all([merchantQuery.limit(limit * 2), dealQuery.limit(limit * 3)]);
-  const matchedMerchants = (must('search businesses', merchantRes) ?? []) as unknown as Merchant[];
+  const [merchantRes, dealRes] = await Promise.all([
+    merchantQuery.limit(townId && f.online ? 500 : limit * 2), dealQuery.limit(limit * 3),
+  ]);
+  const matchedMerchants = ((must('search businesses', merchantRes) ?? []) as unknown as Merchant[])
+    .filter((m) => !townId || !f.online || m.town_id === townId || m.is_online)
+    .slice(0, limit * 2);
   const matchedDeals = (must('search deals', dealRes) ?? []) as unknown as Deal[];
 
   // Every business that matched, directly or through a deal, with all of
@@ -623,7 +678,7 @@ export async function searchEverything(rawTerm: string, townSlug?: string, limit
   for (const d of matchedDeals) if (d.merchant && !byId.has(d.merchant.id)) byId.set(d.merchant.id, { ...d.merchant });
   const merchants = await attachLiveDeals([...byId.values()]);
 
-  const cards = merchants.filter((m) => (m.deals?.length ?? 0) > 0).sort(compareMerchants);
-  const quiet = merchants.filter((m) => (m.deals?.length ?? 0) === 0).sort(compareMerchants);
+  const cards = localFirst(merchants.filter((m) => (m.deals?.length ?? 0) > 0).sort(compareMerchants));
+  const quiet = localFirst(merchants.filter((m) => (m.deals?.length ?? 0) === 0).sort(compareMerchants));
   return { cards: cards.slice(0, limit), quiet: quiet.slice(0, limit), total: cards.length + quiet.length };
 }

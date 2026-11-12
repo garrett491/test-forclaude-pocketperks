@@ -49,10 +49,12 @@ else cachePublic(Astro);
 const siteUrl = (import.meta.env.PUBLIC_SITE_URL ?? '').replace(/\/$/, '');
 const otherDeals = merchant && deal ? (merchant.deals ?? []).filter((d) => d.id !== deal!.id) : [];
 const expiry = deal ? expiryLabel(deal) : null;
+/** Online only: no storefront, so no address, directions or hours. */
+const online = !!merchant?.is_online;
 const tel = merchant ? telHref(merchant) : null;
-const directions = merchant ? directionsHref(merchant) : null;
-const address = merchant ? formatAddress(merchant) : null;
-const status = openStatus(merchant?.hours);
+const directions = merchant && !online ? directionsHref(merchant) : null;
+const address = merchant && !online ? formatAddress(merchant) : null;
+const status = online ? { label: 'Always open · Online', isOpen: true } : openStatus(merchant?.hours);
 const art = deal ? (deal.image ?? merchant?.cover ?? merchant?.logo ?? null) : null;
 const artIsLogo = !!deal && !deal.image && !merchant?.cover && !!merchant?.logo;
 
@@ -66,7 +68,7 @@ const offerSchema = deal && merchant ? {
   ...(deal.ends_at && { availabilityEnds: deal.ends_at }),
   ...(art && { image: imageUrl(art) }),
   offeredBy: {
-    '@type': 'LocalBusiness',
+    '@type': online ? 'OnlineStore' : 'LocalBusiness',
     name: merchant.name,
     url: `${siteUrl}/b/${merchant.slug}`,
     ...(merchant.phone_e164 && { telephone: merchant.phone_e164 }),
@@ -126,7 +128,7 @@ const offerSchema = deal && merchant ? {
         {deal.coupon_code && (
           <div class="stitch-panel code-block">
             <div>
-              <p class="code-label">Show this code</p>
+              <p class="code-label">{online ? 'Use this code at checkout' : 'Show this code'}</p>
               <p class="code-value">{deal.coupon_code}</p>
             </div>
             <button
@@ -173,10 +175,12 @@ const offerSchema = deal && merchant ? {
             </div>
           </div>
 
-          <p class="redeem-note">Show this page on your phone when you order. Nothing to print.</p>
+          <p class="redeem-note">{online
+            ? 'Shop on their website and use the code or offer at checkout.'
+            : 'Show this page on your phone when you order. Nothing to print.'}</p>
 
           <div class="redeem-actions">
-            {tel && (
+            {tel && !online && (
               <a class="btn btn-primary btn-block" href={tel}
                  data-track="call_click" data-merchant={merchant.id} data-deal={deal.id}>
                 Call {merchant.phone_display}
@@ -189,7 +193,7 @@ const offerSchema = deal && merchant ? {
               </a>
             )}
             {merchant.website_url && (
-              <a class="btn btn-outline btn-block" href={merchant.website_url} target="_blank" rel="noopener noreferrer"
+              <a class:list={['btn', 'btn-block', online ? 'btn-primary' : 'btn-outline']} href={merchant.website_url} target="_blank" rel="noopener noreferrer"
                  data-track="website_click" data-merchant={merchant.id} data-deal={deal.id}>
                 Visit website<span class="sr-only"> (opens in a new tab)</span>
               </a>

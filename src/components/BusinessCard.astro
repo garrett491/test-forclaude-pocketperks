@@ -28,7 +28,8 @@ const { merchant, priority = false, showTown = false, headingLevel = 'h3' } = As
 
 const href = `/b/${merchant.slug}`;
 const { shown, more } = cardDeals(merchant.deals);
-const status = openStatus(merchant.hours);
+/** Online only: always available, so the card says "Online" in place of open/closed. */
+const status = merchant.is_online ? { label: 'Online', isOpen: true } : openStatus(merchant.hours);
 const Heading = headingLevel;
 
 /**
@@ -40,7 +41,7 @@ const band = merchant.cover ?? merchant.logo ?? null;
 const bandIsLogo = !merchant.cover && !!merchant.logo;
 const showTile = !bandIsLogo;
 
-const meta = [merchant.category?.name, showTown ? merchant.town?.name : null].filter(Boolean).join(' · ');
+const meta = [merchant.category?.name, showTown && !merchant.is_online ? merchant.town?.name : null].filter(Boolean).join(' · ');
 
 /**
  * Only badges the admin chose. An automatic "New" on every fresh coupon

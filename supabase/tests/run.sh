@@ -32,6 +32,8 @@ for f in \
   migrations/0012_deal_slug_history.sql \
   migrations/0013_clean_photo_text.sql \
   migrations/0013_clean_photo_text.sql \
+  migrations/0014_online_businesses.sql \
+  migrations/0014_online_businesses.sql \
   seed.sql
 do
   psql -h "$PGHOST" -p "$PGPORT" -d "$DB" -v ON_ERROR_STOP=1 -q -f "$DIR/$f"

@@ -68,7 +68,16 @@ export function groupDealsByMerchant(deals: Deal[]): Merchant[] {
   }
   const merchants = [...byId.values()];
   for (const m of merchants) m.deals!.sort(compareDeals);
-  return merchants.sort(compareMerchants);
+  return localFirst(merchants.sort(compareMerchants));
+}
+
+/**
+ * Local businesses first, then online-only ones. Online businesses are
+ * listed in every town, so they follow the town's own shops. The order
+ * within each group is kept.
+ */
+export function localFirst<T extends { is_online?: boolean | null }>(list: T[]): T[] {
+  return [...list.filter((m) => !m.is_online), ...list.filter((m) => !!m.is_online)];
 }
 
 export interface Page<T> {

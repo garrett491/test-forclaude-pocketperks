@@ -18,13 +18,16 @@ let success: string | null = null;
 /** What was typed, kept when a save fails so nothing has to be re-entered. */
 let submitted: FormData | null = null;
 
-const [{ data: categories }, { data: towns }, carouselProbe] = await Promise.all([
+const [{ data: categories }, { data: towns }, carouselProbe, onlineProbe] = await Promise.all([
   db.from('categories').select('id, name').order('sort_order'),
   db.from('towns').select('id, name, state_code').order('sort_order'),
   db.from('merchants').select('show_in_carousel').limit(1),
+  db.from('merchants').select('is_online').limit(1),
 ]);
 /** False until migration 0009 has been run; the switch is hidden until then. */
 const carouselSupported = !carouselProbe.error;
+/** False until migration 0014 has been run; the "Online only" switch is hidden until then. */
+const onlineSupported = !onlineProbe.error;
 
 /* ------------------------------------------------------------------ */
 /* Save                                                                */
@@ -126,6 +129,9 @@ if (Astro.request.method === 'POST') {
     if (!name) error = 'Give the business a name.';
     else if (!categoryId) error = 'Pick a category.';
     else if (!townId) error = 'Pick a town.';
+    else if (onlineSupported && bool(form, 'is_online') && !str(form, 'website_url')) {
+      error = 'An online-only business needs its website address, so customers can find it.';
+    }
 
     // Opening hours: a day with only one of its two times is almost always
     // a slip. Say so, rather than quietly dropping the day on save.
@@ -164,6 +170,7 @@ if (Astro.request.method === 'POST') {
         tier: String(form.get('tier') ?? 'standard'),
         is_featured: bool(form, 'is_featured'),
         ...(carouselSupported ? { show_in_carousel: bool(form, 'show_in_carousel') } : {}),
+        ...(onlineSupported ? { is_online: bool(form, 'is_online') } : {}),
         display_priority: int(form, 'display_priority'),
         status: String(form.get('status') ?? 'draft'),
         seo_title: str(form, 'seo_title'),
@@ -333,14 +340,25 @@ const liveDealCount = merchantDeals.filter((d: any) =>
         </div>
 
         <div class="field">
-          <label for="town_id">Town <span class="req" aria-hidden="true">*</span></label>
+          <label for="town_id">{onlineSupported ? 'Home town' : 'Town'} <span class="req" aria-hidden="true">*</span></label>
           <select class="input" id="town_id" name="town_id" required>
             <option value="">Choose one</option>
             {(towns ?? []).map((t: any) => (
               <option value={t.id} selected={value('town_id') === t.id}>{t.name}, {t.state_code}</option>
             ))}
           </select>
+          {onlineSupported && <p class="hint">Where the business is based. Online-only businesses show in every town anyway.</p>}
         </div>
+
+        {onlineSupported && (
+          <div class="field span-2">
+            <label class="switch">
+              <input type="checkbox" name="is_online" checked={checked('is_online')} />
+              <span>Online only (no storefront) — show in every town</span>
+            </label>
+            <p class="hint">Listed in every town, after the local businesses. Their page says “Always open · Online” and shows a Visit website button instead of an address, map and hours. A website is required.</p>
+          </div>
+        )}
 
         <div class="field span-2">
           <label for="tagline">Tagline</label>
@@ -383,7 +401,7 @@ const liveDealCount = merchantDeals.filter((d: any) =>
       </div>
     </fieldset>
 
-    <fieldset class="group">
+    <fieldset class="group offline-only">
       <legend>Address</legend>
       <div class="form-grid cols-2">
         <div class="field span-2">
@@ -416,7 +434,7 @@ const liveDealCount = merchantDeals.filter((d: any) =>
       </div>
     </fieldset>
 
-    <fieldset class="group">
+    <fieldset class="group offline-only">
       <legend>Opening hours</legend>
       <p class="hint hours-hint">
         Leave a day blank if you do not know it. Filling these in lets the site
@@ -711,6 +729,8 @@ const liveDealCount = merchantDeals.filter((d: any) =>
 </Admin>
 
 <style>
+  /* An online-only business has no address or opening hours to fill in. */
+  form:has(input[name="is_online"]:checked) .offline-only { display: none; }
   .hours-hint { margin-bottom: var(--pp-space-3); }
   .inline-form { display: inline-flex; gap: var(--pp-space-2); align-items: center; }
   .input.tiny { min-height: 34px; padding: 0.2rem 0.55rem; border-radius: var(--pp-radius-inset); font-size: var(--pp-text-sm); }

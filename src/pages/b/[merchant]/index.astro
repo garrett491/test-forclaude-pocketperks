@@ -53,11 +53,13 @@ else cachePublic(Astro);
 
 const siteUrl = (import.meta.env.PUBLIC_SITE_URL ?? '').replace(/\/$/, '');
 const deals = merchant?.deals ?? [];
-const status = openStatus(merchant?.hours);
-const hours = groupedHours(merchant?.hours);
-const address = merchant ? formatAddress(merchant) : null;
+/** Online only: no storefront, so no address, map or opening hours. */
+const online = !!merchant?.is_online;
+const status = online ? { label: 'Always open · Online', isOpen: true } : openStatus(merchant?.hours);
+const hours = online ? [] : groupedHours(merchant?.hours);
+const address = merchant && !online ? formatAddress(merchant) : null;
 const tel = merchant ? telHref(merchant) : null;
-const directions = merchant ? directionsHref(merchant) : null;
+const directions = merchant && !online ? directionsHref(merchant) : null;
 const socials = merchant ? [merchant.facebook_url, merchant.instagram_url].filter(Boolean) as string[] : [];
 
 /**
@@ -66,14 +68,14 @@ const socials = merchant ? [merchant.facebook_url, merchant.instagram_url].filte
  */
 const localBusiness: Record<string, unknown> | null = merchant && {
   '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
+  '@type': online ? 'OnlineStore' : 'LocalBusiness',
   name: merchant.name,
   url: `${siteUrl}/b/${merchant.slug}`,
   ...(merchant.description && { description: merchant.description }),
   ...(merchant.phone_e164 && { telephone: merchant.phone_e164 }),
   ...((merchant.website_url || socials.length) && { sameAs: [merchant.website_url, ...socials].filter(Boolean) }),
   ...((merchant.logo || merchant.cover) && { image: imageUrl(merchant.cover ?? merchant.logo) }),
-  ...(merchant.address_line1 && {
+  ...(!online && merchant.address_line1 && {
     address: {
       '@type': 'PostalAddress',
       streetAddress: [merchant.address_line1, merchant.address_line2].filter(Boolean).join(', '),
@@ -83,10 +85,10 @@ const localBusiness: Record<string, unknown> | null = merchant && {
       addressCountry: 'US',
     },
   }),
-  ...(merchant.latitude != null && merchant.longitude != null && {
+  ...(!online && merchant.latitude != null && merchant.longitude != null && {
     geo: { '@type': 'GeoCoordinates', latitude: merchant.latitude, longitude: merchant.longitude },
   }),
-  ...(merchant.hours?.some((h) => !h.is_closed && h.opens_at && h.closes_at) && {
+  ...(!online && merchant.hours?.some((h) => !h.is_closed && h.opens_at && h.closes_at) && {
     openingHoursSpecification: merchant.hours
       .filter((h) => !h.is_closed && h.opens_at && h.closes_at)
       .map((h) => ({
@@ -108,7 +110,7 @@ const localBusiness: Record<string, unknown> | null = merchant && {
 };
 
 const cover = merchant?.cover ?? null;
-const place = merchant?.town ? ` in ${merchant.town.name}, ${merchant.town.state_code}` : '';
+const place = online ? ' (online)' : merchant?.town ? ` in ${merchant.town.name}, ${merchant.town.state_code}` : '';
 ---
 
 <Base
@@ -116,7 +118,7 @@ const place = merchant?.town ? ` in ${merchant.town.name}, ${merchant.town.state
   description={merchant ? (
     merchant.seo_description ??
     merchant.tagline ??
-    `${merchant.name}${place}. ${deals.length ? `${deals.length} current ${deals.length === 1 ? 'offer' : 'offers'}, hours, phone and directions.` : 'Hours, phone and directions.'}`
+    `${merchant.name}${place}. ${deals.length ? `${deals.length} current ${deals.length === 1 ? 'offer' : 'offers'}${online ? '.' : ', hours, phone and directions.'}` : online ? 'Shop online.' : 'Hours, phone and directions.'}`
   ) : undefined}
   canonicalPath={`/b/${slug}`}
   signupBox={!merchant}
@@ -156,8 +158,8 @@ const place = merchant?.town ? ` in ${merchant.town.name}, ${merchant.town.state
             <h1>{merchant.name}</h1>
             <p class="sub">
               {merchant.category && <a href={`/deals?category=${merchant.category.slug}${merchant.town ? `&town=${merchant.town.slug}` : ''}`}>{merchant.category.name}</a>}
-              {merchant.category && merchant.town && <span aria-hidden="true"> · </span>}
-              {merchant.town && <a href={`/${merchant.town.slug}`}>{merchant.town.name}, {merchant.town.state_code}</a>}
+              {merchant.category && (online || merchant.town) && <span aria-hidden="true"> · </span>}
+              {online ? <span>Online</span> : merchant.town && <a href={`/${merchant.town.slug}`}>{merchant.town.name}, {merchant.town.state_code}</a>}
             </p>
             {status && <p class:list={['status', { 'is-open': status.isOpen }]}>{status.label}</p>}
             {merchant.tagline && <p class="tagline">{merchant.tagline}</p>}
@@ -168,7 +170,7 @@ const place = merchant?.town ? ` in ${merchant.town.name}, ${merchant.town.state
             Every one is a real link that works without JavaScript. */}
         {(tel || directions || merchant.website_url) && (
           <div class="actions">
-            {tel && (
+            {tel && !online && (
               <a class="btn btn-primary" href={tel} data-track="call_click" data-merchant={merchant.id}>
                 Call {merchant.phone_display}
               </a>
@@ -180,7 +182,7 @@ const place = merchant?.town ? ` in ${merchant.town.name}, ${merchant.town.state
               </a>
             )}
             {merchant.website_url && (
-              <a class="btn btn-outline" href={merchant.website_url} target="_blank" rel="noopener noreferrer"
+              <a class:list={['btn', online ? 'btn-primary' : 'btn-outline']} href={merchant.website_url} target="_blank" rel="noopener noreferrer"
                  data-track="website_click" data-merchant={merchant.id}>
                 Visit website<span class="sr-only"> (opens in a new tab)</span>
               </a>
@@ -254,6 +256,12 @@ const place = merchant?.town ? ` in ${merchant.town.name}, ${merchant.town.state
                     {displayUrl(merchant.website_url)}<span class="sr-only"> (opens in a new tab)</span>
                   </a>
                 </dd>
+              </div>
+            )}
+            {online && (
+              <div>
+                <dt>Hours</dt>
+                <dd>Always open · Online</dd>
               </div>
             )}
             {hours.length > 0 && (

@@ -84,6 +84,8 @@ export interface Merchant {
   display_priority: number;
   /** Set in admin. Older databases without migration 0009 fall back to Premium. */
   show_in_carousel?: boolean;
+  /** Online only (no storefront): listed in every town, after local ones. Migration 0014. */
+  is_online?: boolean;
   seo_title: string | null;
   seo_description: string | null;
   created_at: string;
