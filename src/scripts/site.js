@@ -565,7 +565,14 @@ function setupCarousel(root) {
       schedule();
     }).observe(root);
   }
-  document.addEventListener('visibilitychange', schedule);
+  const wake = () => {
+    if (frame) { cancelAnimationFrame(frame); frame = 0; }
+    pointer = null;
+    dragging = false;
+    schedule();
+  };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('pageshow', wake);
 
   // Only a real change of width matters. Phones fire resize when the
   // address bar slides away during scrolling; reacting to that is what
