@@ -44,7 +44,7 @@ const showSignup = !!blocks['home.newsletter'];
 
   <div class="wrap header-inner">
     <a href="/" class="brand" aria-label="Pocket Perks, home">
-      <img src={branding.logo} alt="" width="150" height="34" fetchpriority="high" />
+      <img src={branding.logo} alt="" width={branding.logoAsset?.width ?? 300} height={branding.logoAsset?.height ?? 68} fetchpriority="high" />
     </a>
 
     <nav aria-label="Main">
@@ -132,7 +132,7 @@ const showSignup = !!blocks['home.newsletter'];
     }
   }
   .brand { grid-area: brand; display: flex; align-items: center; min-height: var(--pp-tap-min); }
-  .brand img { width: auto; height: 30px; max-width: 170px; object-fit: contain; }
+  .brand img { width: auto; height: 44px; max-width: 170px; object-fit: contain; }
   .header-action {
     grid-area: action; justify-self: end; min-width: 0;
     display: flex; align-items: center; gap: var(--pp-space-2);
@@ -185,7 +185,7 @@ const showSignup = !!blocks['home.newsletter'];
   }
 
   @media (max-width: 22rem) {
-    .brand img { height: 26px; max-width: 110px; }
+    .brand img { height: 40px; max-width: 110px; }
     .nav-list a { padding-inline: 4px; font-size: var(--pp-text-xs); }
   }
 </style>
