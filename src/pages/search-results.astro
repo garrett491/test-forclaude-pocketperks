@@ -1,5 +1,6 @@
 ---
 import BusinessCard from '../components/BusinessCard.astro';
+import BusinessRow from '../components/BusinessRow.astro';
 import { searchEverything, getTowns } from '../lib/queries';
 import { resolveTownContext, townFilter } from '../lib/location';
 import { logDataError } from '../lib/errors';
@@ -40,7 +41,12 @@ Astro.response.headers.set('X-Result-Count', String(results.total));
   <p class="search-empty">Nothing matches “{query}”. Try a business name, a town, or what you’re looking for.</p>
 ) : (
   <>
-    {results.cards.map((m) => <BusinessCard merchant={m} showTown={true} headingLevel="h2" />)}
-    {results.quiet.map((m) => <BusinessCard merchant={m} showTown={true} headingLevel="h2" />)}
+    {/* The row shows only on /businesses on a phone; elsewhere it stays hidden. */}
+    {[...results.cards, ...results.quiet].map((m) => (
+      <>
+        <BusinessCard merchant={m} showTown={true} headingLevel="h2" />
+        <BusinessRow merchant={m} headingLevel="h2" />
+      </>
+    ))}
   </>
 )}

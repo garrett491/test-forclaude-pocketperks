@@ -3,6 +3,7 @@ import type { Town, ContentBlock, SiteSettings } from '../lib/types';
 import type { TownPageData } from '../lib/queries';
 import Carousel from './Carousel.astro';
 import BusinessCard from './BusinessCard.astro';
+import BusinessRow from './BusinessRow.astro';
 import EmptyState from './EmptyState.astro';
 import SignupBox from './SignupBox.astro';
 import NewsletterForm from './NewsletterForm.astro';
@@ -26,8 +27,10 @@ interface Props {
   /** The page's h1. */
   heading: string;
   subheading?: string;
+  /** Compact business rows instead of cards on phones. Homepage only. */
+  mobileRows?: boolean;
 }
-const { town, towns, data, settings, blocks, heading, subheading } = Astro.props;
+const { town, towns, data, settings, blocks, heading, subheading, mobileRows = false } = Astro.props;
 
 const place = town ? town.name : 'every town';
 const townParam = town ? `town=${town.slug}` : 'town=all';
@@ -113,8 +116,14 @@ const stats = `${data.dealCount} ${data.dealCount === 1 ? 'deal' : 'deals'} from
     </div>
 
     {data.cards.length > 0 ? (
-      <div class="grid biz-grid">
-        {data.cards.map((m, i) => <BusinessCard merchant={m} priority={i < 2} showTown={!town} />)}
+      <div class:list={['grid', 'biz-grid', { 'biz-rows': mobileRows }]}>
+        {data.cards.map((m, i) => (
+          <>
+            {/* Not eager with rows: phones would download the hidden photo. */}
+            <BusinessCard merchant={m} priority={!mobileRows && i < 2} showTown={!town} />
+            {mobileRows && <BusinessRow merchant={m} />}
+          </>
+        ))}
       </div>
     ) : data.quiet.length > 0 ? (
       <EmptyState
@@ -140,8 +149,13 @@ const stats = `${data.dealCount} ${data.dealCount === 1 ? 'deal' : 'deals'} from
         <h2 id="quiet-title">Also in {place}</h2>
       </div>
       <p class="quiet-note">On Pocket Perks, with no deal running today.</p>
-      <div class="grid biz-grid">
-        {data.quiet.map((m) => <BusinessCard merchant={m} showTown={!town} />)}
+      <div class:list={['grid', 'biz-grid', { 'biz-rows': mobileRows }]}>
+        {data.quiet.map((m) => (
+          <>
+            <BusinessCard merchant={m} showTown={!town} />
+            {mobileRows && <BusinessRow merchant={m} />}
+          </>
+        ))}
       </div>
     </section>
   )}

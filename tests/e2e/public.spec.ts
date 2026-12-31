@@ -33,10 +33,10 @@ test.describe('business pages load — the /b/crossroads-pizza regression', () =
   test('every business card opens its page; Back and Forward behave', async ({ page, context, baseURL }) => {
     await chooseTown(context, 'carrollton', baseURL!);
     await page.goto('/');
-    const card = page.locator('.biz-card', { hasText: 'Crossroads Pizza' }).first();
+    const card = page.locator('.biz-row', { hasText: 'Crossroads Pizza' }).first();
     // Tap where the coupon text is, like a thumb would — not the name.
-    // Anywhere on the card must open the business.
-    const coupon = card.getByText('Free garlic bread with any pizza');
+    // Anywhere on the row must open the business.
+    const coupon = card.getByText('$10 off any large pizza');
     await coupon.scrollIntoViewIfNeeded();
     const box = await coupon.boundingBox();
     await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
@@ -121,7 +121,7 @@ test.describe('choosing a town', () => {
     // Coming back: straight to Malvern's deals, not asked again.
     await page.goto('/');
     await expect(page.getByText('Showing Malvern, OH')).toBeVisible();
-    await expect(page.locator('.biz-card', { hasText: 'Wide Awake Coffee' })).toBeVisible();
+    await expect(page.locator('.biz-row', { hasText: 'Wide Awake Coffee' })).toBeVisible();
     await expect(page.locator('.biz-card', { hasText: 'Crossroads Pizza' })).toHaveCount(0);
   });
 
@@ -152,7 +152,7 @@ test.describe('choosing a town', () => {
 test.describe('business cards', () => {
   test('show up to three coupons, with a count of the rest and no invented extras', async ({ page, context, baseURL }) => {
     await chooseTown(context, 'carrollton', baseURL!);
-    await page.goto('/');
+    await page.goto('/carrollton'); // full cards; the homepage has compact rows on phones
     const crossroads = page.locator('.biz-card', { hasText: 'Crossroads Pizza' }).first();
     await expect(crossroads.locator('.coupon')).toHaveCount(3);
     await expect(crossroads.locator('.biz-more')).toHaveCount(0);
@@ -165,7 +165,7 @@ test.describe('business cards', () => {
 
   test('coupons show expiry and code on the card itself', async ({ page, context, baseURL }) => {
     await chooseTown(context, 'carrollton', baseURL!);
-    await page.goto('/');
+    await page.goto('/carrollton');
     const salon = page.locator('.biz-card', { hasText: 'Tiny Logo Salon' }).first();
     await expect(salon.getByText('Ends tomorrow')).toBeVisible();
     await expect(salon.getByText('Code NEWCUT')).toBeVisible();

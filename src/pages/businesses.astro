@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import BusinessCard from '../components/BusinessCard.astro';
+import BusinessRow from '../components/BusinessRow.astro';
 import EmptyState from '../components/EmptyState.astro';
 import Pagination from '../components/Pagination.astro';
 import ServiceNotice from '../components/ServiceNotice.astro';
@@ -135,8 +136,13 @@ const buildUrl = (patch: Record<string, string | null>) => {
 
     {results.items.length > 0 ? (
       <>
-        <div class="grid biz-grid" id="biz-results">
-          {results.items.map((m, i) => <BusinessCard merchant={m} headingLevel="h2" priority={i < 2} showTown={showTown} />)}
+        <div class="grid biz-grid biz-rows" id="biz-results">
+          {results.items.map((m) => (
+            <>
+              <BusinessCard merchant={m} headingLevel="h2" showTown={showTown} />
+              <BusinessRow merchant={m} headingLevel="h2" />
+            </>
+          ))}
         </div>
 
         <Pagination page={results.page} pageCount={results.pageCount} baseUrl={Astro.url} />

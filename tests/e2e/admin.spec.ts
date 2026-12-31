@@ -113,7 +113,7 @@ test.describe('changes persist and show on the site', () => {
     const visitor = await context.browser()!.newContext({ baseURL });
     await chooseTown(visitor, 'carrollton', baseURL!);
     const pub = await visitor.newPage();
-    await pub.goto('/');
+    await pub.goto('/carrollton'); // full cards; the homepage has compact rows on phones
     const card = pub.locator('.biz-card', { hasText: 'Tall Tales Books' }).first();
     await expect(card.locator('.coupon')).toHaveCount(3);
     // The limits live on the deal page; the card just says they exist.
@@ -240,7 +240,7 @@ test.describe('changes persist and show on the site', () => {
     const visitor = await context.browser()!.newContext({ baseURL, viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
     await chooseTown(visitor, 'carrollton', baseURL!);
     const pub = await visitor.newPage();
-    await pub.goto('/');
+    await pub.goto('/carrollton');
     const band = pub.locator('.biz-card', { hasText: 'Square Deal Auto' }).locator('.biz-band img');
     await band.scrollIntoViewIfNeeded();
     await expect.poll(() => band.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain('-1200.webp');

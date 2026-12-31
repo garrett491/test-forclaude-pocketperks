@@ -60,8 +60,10 @@ async function checkPizzaCard(page: Page, where: string) {
 for (const size of SIZES) {
   test(`business cards at ${size.width}px: description on every coupon, no fine print, "Terms apply" only with terms`, async ({ page }) => {
     await page.setViewportSize(size);
-    // Homepage, Deals, Businesses, and "More local businesses" on a business page.
-    for (const path of ['/', '/deals', '/businesses', '/b/tall-tales-books']) {
+    // Town page, Deals and "More local businesses" on a business page; from
+    // 640px also the homepage and Businesses (compact rows below that).
+    const paths = ['/carrollton', '/deals', '/b/tall-tales-books', ...(size.width >= 640 ? ['/', '/businesses'] : [])];
+    for (const path of paths) {
       await page.goto(path);
       await checkPizzaCard(page, path);
     }

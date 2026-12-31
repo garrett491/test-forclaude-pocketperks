@@ -73,7 +73,7 @@ test('the whole homepage is usable with a keyboard alone', async ({ page, contex
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) return 'none';
       const s = getComputedStyle(el);
-      const card = el.closest('.biz-card');
+      const card = el.closest('.biz-card, .biz-row');
       return s.outlineStyle !== 'none' || (card && getComputedStyle(card).outlineStyle !== 'none') ? 'shown' : `none on ${el.tagName} ${el.textContent?.trim().slice(0, 20)}`;
     });
     expect(outline).toBe('shown');

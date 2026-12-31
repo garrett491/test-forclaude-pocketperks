@@ -67,7 +67,7 @@ test('shows in every town, after the local businesses, labelled Online', async (
   await page.goto('/carrollton');
   expect(await cardNames(page)).toContain(NAME);
   await page.goto('/businesses');
-  await expect(page.locator('.biz-card').filter({ has: page.getByRole('heading', { name: NAME, exact: true }) })).toHaveCount(1);
+  await expect(page.locator('.biz-row').filter({ has: page.getByRole('heading', { name: NAME, exact: true }) })).toHaveCount(1);
   await page.goto('/deals');
   await page.getByRole('searchbox', { name: 'Search deals' }).fill('soap');
   await expect(page.locator('#deal-results .biz-card', { hasText: NAME })).toBeVisible();

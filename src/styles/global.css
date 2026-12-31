@@ -496,6 +496,33 @@ html { scroll-padding-top: calc(var(--header-h, 0px) + 8px); }
 .biz-see { color: var(--pp-green); margin-left: auto; white-space: nowrap; }
 .biz-card:hover .biz-see { text-decoration: underline; }
 
+/* Compact rows on phones — BusinessRow.astro. Only inside .biz-rows (the
+   homepage lists and /businesses), and only below 640px. */
+.biz-row { display: none; }
+@media (max-width: 639.98px) {
+  .biz-rows { gap: 10px; }
+  .biz-rows > .biz-card { display: none; }
+  .biz-rows > .biz-row {
+    position: relative; display: flex; align-items: center; gap: 12px;
+    min-width: 0; padding: 14px 12px;
+    background: #FFFFFF; border: 1px solid #DEDFD8; border-radius: 14px;
+  }
+  .biz-row:has(.stretch:focus-visible) { outline: 3px solid var(--pp-focus); outline-offset: 2px; }
+  .biz-row .stretch:focus-visible { outline: none; }
+  .biz-row-logo { flex: none; width: 100px; height: 100px; border-radius: 10px; }
+  .biz-row-logo.mf-logo img { width: min(100%, calc(var(--nw, 99999px) * 2)); height: min(100%, calc(var(--nh, 99999px) * 2)); }
+  .biz-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; overflow-wrap: anywhere; }
+  .biz-row-text > * { margin: 0; }
+  .biz-row-badge { font-size: 0.6875rem; }
+  .biz-row-name { font-size: 0.9375rem; font-weight: 600; line-height: 1.25; letter-spacing: normal; }
+  .biz-row-name a { color: #12611B; text-decoration: none; }
+  /* Up to three lines in practice. Not clamped: an unusually long title
+     takes a fourth line rather than losing its end. */
+  .biz-row-deal { font-size: 1.1875rem; font-weight: 700; line-height: 1.25; color: #060E22; }
+  .biz-row-more { font-size: 0.9375rem; line-height: 1.3; color: #565C66; }
+  .biz-row-arrow { flex: none; color: var(--pp-green); }
+}
+
 /* The stretched link: one target covering the whole card. */
 .stretch::after { content: ''; position: absolute; inset: 0; z-index: 1; }
 

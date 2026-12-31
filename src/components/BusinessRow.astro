@@ -1,0 +1,40 @@
+---
+import type { Merchant } from '../lib/types';
+import MediaFrame from './MediaFrame.astro';
+import { cardDeals, moreDealsLabel } from '../lib/listing';
+
+/**
+ * The compact phone version of BusinessCard: logo, name, one deal, arrow.
+ *
+ * Rendered beside the card inside a `biz-grid biz-rows` grid. Below 640px
+ * the row shows and the card is hidden; from 640px up it is the reverse.
+ * In any other grid the row stays hidden (see global.css).
+ *
+ * The one deal is the best one by the site's usual order: featured first.
+ * It carries the view tracking, so a view is only counted for a deal that
+ * is really on screen.
+ */
+interface Props { merchant: Merchant; headingLevel?: 'h2' | 'h3'; }
+const { merchant, headingLevel = 'h3' } = Astro.props;
+
+const { shown, more } = cardDeals(merchant.deals, 1);
+const deal = shown[0];
+const Heading = headingLevel;
+---
+
+<article class="biz-row" data-merchant-id={merchant.id}>
+  <MediaFrame asset={merchant.logo} mode="box" ratio={1} kind="logo" alt="" name={merchant.name}
+              width={200} sizes="100px" class="biz-row-logo" />
+  <div class="biz-row-text">
+    {merchant.is_featured && <span class="badge badge-deep biz-row-badge">Featured</span>}
+    <Heading class="biz-row-name"><a href={`/b/${merchant.slug}`} class="stretch">{merchant.name}</a></Heading>
+    {deal ? (
+      <p class="biz-row-deal" data-track-impression data-deal-id={deal.id} data-merchant-id={merchant.id}>{deal.headline}</p>
+    ) : (
+      <p class="biz-row-more">No deals right now</p>
+    )}
+    {more > 0 && <p class="biz-row-more">{moreDealsLabel(more)}</p>}
+  </div>
+  <svg class="biz-row-arrow" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor"
+       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5" /></svg>
+</article>
