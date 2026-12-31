@@ -99,3 +99,13 @@ test('a view is counted for the deal on the row, not for the ones behind it', as
   expect(views).not.toContain(id(3));
   expect(new Set(views).size).toBe(views.length);
 });
+
+test('the row shows the logo, and the business photo when there is no logo', async ({ page }) => {
+  const img = row(page, 'Crossroads Pizza').locator('.biz-row-logo img');
+  await page.goto('/businesses');
+  await expect(img).toHaveAttribute('src', /logo-very-wide/);
+  await db.query(`update merchants set logo_media_id = null where slug = 'crossroads-pizza'`);
+  await page.goto('/businesses');
+  await expect(img).toHaveAttribute('src', /photo-landscape/);
+  await expect(img).toBeVisible();
+});

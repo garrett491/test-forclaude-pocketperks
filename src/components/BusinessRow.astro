@@ -20,10 +20,12 @@ const { merchant, headingLevel = 'h3' } = Astro.props;
 const { shown, more } = cardDeals(merchant.deals, 1);
 const deal = shown[0];
 const Heading = headingLevel;
+/** The logo; without one, their photo. Initials only when there is neither. */
+const art = merchant.logo ?? merchant.cover;
 ---
 
 <article class="biz-row" data-merchant-id={merchant.id}>
-  <MediaFrame asset={merchant.logo} mode="box" ratio={1} kind="logo" alt="" name={merchant.name}
+  <MediaFrame asset={art} mode="box" ratio={1} kind={merchant.logo ? 'logo' : 'photo'} alt="" name={merchant.name}
               width={200} sizes="100px" class="biz-row-logo" />
   <div class="biz-row-text">
     {merchant.is_featured && <span class="badge badge-deep biz-row-badge">Featured</span>}
